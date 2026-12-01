@@ -7,7 +7,6 @@ import { TasteProvider } from "@/context/TasteContext";
 import Navbar from "@/components/Navbar";
 import AuthWarningModal from "@/components/AuthWarningModal";
 import CookieConsentBanner from "@/components/CookieConsentBanner";
-import WikiBot from "@/components/WikiBot";
 import Footer from "@/components/Footer";
 import PWARegistration from "@/components/PWARegistration";
 import NativeAppHandler from "@/components/NativeAppHandler";
@@ -54,7 +53,6 @@ export default function RootLayout({
               <Footer />
               <AuthWarningModal />
               <CookieConsentBanner />
-              <WikiBot />
             </TasteProvider>
           </WishlistProvider>
         </SettingsProvider>
