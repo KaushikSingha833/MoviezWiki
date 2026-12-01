@@ -23,7 +23,6 @@ import {
   QrCode,
   Layers,
   ChevronDown,
-  Info,
   Copy,
   ExternalLink,
   Cpu,
@@ -40,7 +39,8 @@ import {
   Settings as SettingsIcon,
   Shield,
   Bell,
-  Wifi
+  Wifi,
+  AlertTriangle
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
@@ -180,13 +180,10 @@ export default function DownloadAppPage() {
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5 }}
-              className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-amber-500/10 via-yellow-500/15 to-transparent border border-[#F5C518]/25 text-xs sm:text-sm font-bold text-amber-300 backdrop-blur-md mb-6 shadow-lg shadow-black/40"
+              className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-amber-500/15 via-orange-500/15 to-transparent border border-amber-400/35 text-xs sm:text-sm font-bold text-amber-300 backdrop-blur-md mb-6 shadow-lg shadow-black/40"
             >
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#F5C518] opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#F5C518]"></span>
-              </span>
-              <span>Official Release v1.0.0 • Pure Android Cinema</span>
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>Experimental Build v1.0.0 • Install at Your Own Risk</span>
             </motion.div>
 
             <motion.h1
@@ -224,7 +221,7 @@ export default function DownloadAppPage() {
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-3.5 px-8 py-4 rounded-2xl bg-gradient-to-r from-[#F5C518] via-yellow-400 to-amber-500 hover:from-yellow-300 hover:to-amber-400 text-black font-black text-base sm:text-lg shadow-[0_12px_40px_rgba(245,197,24,0.35)] hover:shadow-[0_18px_50px_rgba(245,197,24,0.55)] hover:scale-[1.02] active:scale-[0.98] transition-all group"
               >
                 <Download className="w-6 h-6 stroke-[2.5] group-hover:-translate-y-0.5 transition-transform" />
-                <span>Download Official APK</span>
+                <span>Download Experimental APK</span>
                 <span className="text-xs bg-black/20 px-2.5 py-1 rounded-full font-bold">
                   ~4.5 MB
                 </span>
@@ -238,6 +235,17 @@ export default function DownloadAppPage() {
                 <span>Scan QR Code</span>
               </button>
             </motion.div>
+
+            {/* Experimental Build Disclaimer */}
+            <div className="p-3.5 sm:p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs sm:text-sm max-w-2xl mx-auto lg:mx-0 mb-6 flex items-start gap-3 text-left shadow-lg shadow-amber-500/5">
+              <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+              <p className="leading-relaxed">
+                <strong className="text-amber-300 uppercase tracking-wider text-[11px] block sm:inline sm:mr-1.5">
+                  Experimental APK — Install at Your Own Risk:
+                </strong>
+                This Android build is an early experimental preview and may contain bugs, crashes, or device-specific incompatibilities. You proceed and sideload on your device at your own risk.
+              </p>
+            </div>
 
             {/* Download Status Toast */}
             {downloadStarted && (
@@ -257,8 +265,8 @@ export default function DownloadAppPage() {
             {/* Quick Trust Badges */}
             <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4 sm:gap-6 text-xs font-semibold text-neutral-400 pt-2 border-t border-white/5">
               <div className="flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                <span>100% Virus Free & Verified</span>
+                <AlertTriangle className="w-4 h-4 text-amber-400" />
+                <span className="text-amber-200/90">Experimental Preview Build</span>
               </div>
               <span className="text-neutral-700 hidden sm:inline">•</span>
               <div className="flex items-center gap-1.5">
@@ -1343,7 +1351,7 @@ export default function DownloadAppPage() {
                 <span>Download APK</span>
               </h3>
               <p className="text-xs sm:text-sm text-neutral-400 leading-relaxed mb-4">
-                Tap the <strong className="text-amber-300">Download Official APK</strong> button. When Chrome or your browser asks to keep the file, tap <strong className="text-white">Download anyway</strong>.
+                Tap the <strong className="text-amber-300">Download Experimental APK</strong> button. When Chrome or your browser asks to keep the file, tap <strong className="text-white">Download anyway</strong>.
               </p>
               <div className="text-[11px] font-semibold text-neutral-500 bg-white/5 px-3 py-1.5 rounded-lg border border-white/5">
                 File: MoviezWiki.apk (~4.5 MB)
@@ -1379,12 +1387,12 @@ export default function DownloadAppPage() {
             </div>
           </div>
 
-          {/* Safety Notice Callout */}
-          <div className="p-5 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          {/* Safety & Experimental Risk Notice Callout */}
+          <div className="p-5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-start sm:items-center gap-3">
-              <Info className="w-5 h-5 text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
+              <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
               <p className="text-xs sm:text-sm text-amber-200/90 leading-relaxed">
-                <strong>Why does Android say &quot;File might be harmful&quot;?</strong> Android displays this default warning for any application downloaded outside Google Play Store. MoviezWiki is 100% safe, verified, and compiled directly from our open GitHub source.
+                <strong>Experimental Build — Install at Your Own Risk:</strong> This APK is compiled from our open GitHub source for testing purposes and is not Play Protect certified. Android displays a &quot;File might be harmful&quot; prompt for sideloaded apps; stability varies across devices, so install at your own discretion.
               </p>
             </div>
             <a
@@ -1419,7 +1427,7 @@ export default function DownloadAppPage() {
               </div>
               <div>
                 <span className="text-neutral-500 font-semibold block mb-1">Latest Version</span>
-                <span className="text-amber-300 font-mono font-bold">v1.0.0 (Release)</span>
+                <span className="text-amber-300 font-mono font-bold">v1.0.0 (Experimental)</span>
               </div>
               <div>
                 <span className="text-neutral-500 font-semibold block mb-1">Package Size</span>
@@ -1458,8 +1466,8 @@ export default function DownloadAppPage() {
           <div className="space-y-4">
             {[
               {
-                q: "Is this APK completely safe to install on my device?",
-                a: "Yes, 100%! MoviezWiki Android is built directly from our open GitHub repository using Google's official Android SDK build tools. It contains no adware, no telemetry tracking, and requires zero unnecessary phone permissions (no camera, contacts, or storage access)."
+                q: "Is this experimental APK safe to install on my device?",
+                a: "MoviezWiki Android is built from our open GitHub repository using Capacitor and Android SDK tools with INTERNET permission only. However, because this build is currently experimental and distributed outside the Google Play Store, it has not undergone Play Store verification and may exhibit bugs on some devices—please install at your own risk."
               },
               {
                 q: "Do I have to re-download the APK every time a new movie is released?",
@@ -1523,7 +1531,7 @@ export default function DownloadAppPage() {
             Ready to Upgrade Your Movie Experience?
           </h2>
           <p className="text-neutral-300 text-base sm:text-lg max-w-xl mx-auto mb-8 relative z-10">
-            Download the official MoviezWiki APK now and enjoy uninterrupted cinema anywhere, anytime.
+            Download the experimental MoviezWiki APK preview to test on Android — install at your own risk.
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 relative z-10">
@@ -1533,7 +1541,7 @@ export default function DownloadAppPage() {
               className="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-8 py-4 rounded-2xl bg-gradient-to-r from-[#F5C518] to-yellow-500 hover:from-yellow-400 hover:to-amber-500 text-black font-black text-base sm:text-lg shadow-[0_12px_35px_rgba(245,197,24,0.35)] hover:scale-[1.03] active:scale-[0.98] transition-all"
             >
               <Download className="w-5 h-5 stroke-[2.5]" />
-              <span>Download APK (4.5 MB)</span>
+              <span>Download Experimental APK (4.5 MB)</span>
             </a>
 
             <button
@@ -1627,8 +1635,8 @@ export default function DownloadAppPage() {
 
                 <p className="text-[11px] text-neutral-400 mb-5 leading-relaxed">
                   {qrTarget === "direct"
-                    ? "Scanning starts direct download of MoviezWiki.apk (~4.5MB)."
-                    : "Scanning opens the full MoviezWiki download & installation guide on your phone."}
+                    ? "Scanning starts direct download of experimental MoviezWiki.apk (~4.5MB). Install at your own risk."
+                    : "Scanning opens the MoviezWiki download page & experimental installation guide on your phone."}
                 </p>
 
                 {/* Direct Link Copy Button */}
