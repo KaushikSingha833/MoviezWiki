@@ -118,6 +118,17 @@ html {
   backface-visibility: hidden;
 }
 
+/* Preserve dark theme styling on browser autofill */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #0c0c12 inset !important;
+  -webkit-text-fill-color: #ffffff !important;
+  caret-color: #ffffff !important;
+  transition: background-color 9999s ease-out 0s;
+}
+
 /* Custom Yellow Arrow Cursor (Desktop fine pointers only) */
 @media (hover: hover) and (pointer: fine) {
   body, html {

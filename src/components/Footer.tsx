@@ -32,6 +32,10 @@ export default function Footer() {
             <Smartphone className="w-3.5 h-3.5" />
             <span>Android APK (.apk)</span>
           </Link>
+          <span className="text-neutral-700">•</span>
+          <Link href="/privacy-policy" className="hover:text-white transition-colors">Privacy Policy</Link>
+          <span className="text-neutral-700">•</span>
+          <Link href="/data-deletion" className="hover:text-white transition-colors">Data Deletion</Link>
         </div>
 
         {/* Footer Bottom */}
