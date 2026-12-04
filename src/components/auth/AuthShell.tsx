@@ -380,8 +380,21 @@ export function formatAuthError(err: unknown, fallback: string): string {
       return "Too many failed attempts. Please wait a few minutes before trying again.";
     case "auth/popup-closed-by-user":
       return "Sign-in popup was closed before completing authentication.";
-    case "auth/account-exists-with-different-credential":
-      return "An account already exists with the same email using a different sign-in method (such as Google or Email). Please sign in using that provider first.";
+    case "auth/account-exists-with-different-credential": {
+      const conflictEmail =
+        typeof err === "object" &&
+        err !== null &&
+        "customData" in err &&
+        typeof (err as { customData?: { email?: unknown } }).customData?.email ===
+          "string"
+          ? String(
+              (err as { customData?: { email?: unknown } }).customData?.email
+            )
+          : "";
+      return conflictEmail
+        ? `An account for ${conflictEmail} already exists using Google or Email/Password. Sign in with that method below to automatically link Facebook.`
+        : "An account already exists with this email using a different sign-in method (Google or Email). Sign in with that method below to link Facebook.";
+    }
     case "auth/network-request-failed":
       return "Network error while contacting authentication servers. Check your connection.";
     default:

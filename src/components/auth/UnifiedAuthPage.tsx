@@ -8,6 +8,8 @@ import {
   GoogleAuthProvider,
   FacebookAuthProvider,
   signInWithPopup,
+  linkWithCredential,
+  OAuthCredential,
   setPersistence,
   inMemoryPersistence,
   browserLocalPersistence,
@@ -60,6 +62,7 @@ export default function UnifiedAuthPage({
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [facebookLoading, setFacebookLoading] = useState(false);
+  const [pendingCred, setPendingCred] = useState<OAuthCredential | null>(null);
 
   // OTP States
   const [showOtp, setShowOtp] = useState(false);
@@ -248,7 +251,16 @@ export default function UnifiedAuthPage({
           ? browserLocalPersistence
           : browserSessionPersistence
       );
-      await signInWithEmailAndPassword(auth, email, password);
+      const userCred = await signInWithEmailAndPassword(auth, email, password);
+
+      if (pendingCred) {
+        try {
+          await linkWithCredential(userCred.user, pendingCred);
+        } catch {
+          // Proceed with login even if linking fails
+        }
+        setPendingCred(null);
+      }
 
       router.push("/");
       return true;
@@ -287,9 +299,49 @@ export default function UnifiedAuthPage({
       if (providerType === "facebook") {
         (provider as FacebookAuthProvider).addScope("email");
       }
-      await signInWithPopup(auth, provider);
+      const res = await signInWithPopup(auth, provider);
+
+      // If user previously attempted Facebook login that conflicted with Google, link them now
+      if (pendingCred && res.user) {
+        try {
+          await linkWithCredential(res.user, pendingCred);
+        } catch {
+          // Already linked or incompatible; ignore and continue login
+        }
+        setPendingCred(null);
+      }
+
       router.push("/");
     } catch (err: unknown) {
+      const code =
+        typeof err === "object" && err !== null && "code" in err
+          ? String((err as { code?: unknown }).code)
+          : "";
+
+      if (code === "auth/account-exists-with-different-credential") {
+        try {
+          const cred = FacebookAuthProvider.credentialFromError(
+            err as Parameters<typeof FacebookAuthProvider.credentialFromError>[0]
+          );
+          if (cred) setPendingCred(cred);
+        } catch {
+          // Ignore if credential extraction is unavailable
+        }
+        const conflictEmail =
+          typeof err === "object" &&
+          err !== null &&
+          "customData" in err &&
+          typeof (err as { customData?: { email?: unknown } }).customData
+            ?.email === "string"
+            ? String(
+                (err as { customData?: { email?: unknown } }).customData?.email
+              )
+            : "";
+        if (conflictEmail) {
+          setEmail(conflictEmail);
+        }
+      }
+
       setError(
         formatAuthError(
           err,

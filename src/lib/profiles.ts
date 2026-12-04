@@ -199,3 +199,53 @@ export const updateProfileAvatar = async (uid: string, photoURL: string): Promis
     return false;
   }
 };
+
+/**
+ * Purges a user's Firestore profile, claimed username, and subcollections before Auth deletion.
+ */
+export const deleteUserFirestoreData = async (
+  uid: string,
+  username?: string | null,
+  email?: string | null
+): Promise<void> => {
+  if (!uid) return;
+
+  const subcollections = ["wishlist", "lists", "notifications", "followers", "following"];
+  for (const sub of subcollections) {
+    try {
+      const subRef = collection(db, "users", uid, sub);
+      const snap = await getDocs(subRef);
+      if (!snap.empty) {
+        const batch = writeBatch(db);
+        snap.forEach((docSnap) => batch.delete(docSnap.ref));
+        await batch.commit();
+      }
+    } catch {
+      // Ignore individual subcollection cleanup errors so account deletion can still proceed
+    }
+  }
+
+  if (username) {
+    try {
+      await deleteDoc(doc(db, "usernames", username.toLowerCase().trim()));
+    } catch {
+      // Ignore if username index entry doesn't exist
+    }
+  }
+
+  try {
+    await deleteDoc(doc(db, "users", uid));
+  } catch {
+    // Ignore if root profile doc wasn't created yet
+  }
+
+  if (email) {
+    for (const authCol of ["otps", "rate_limits"]) {
+      try {
+        await deleteDoc(doc(db, authCol, email));
+      } catch {
+        // Ignore cleanup errors for auth helper docs
+      }
+    }
+  }
+};

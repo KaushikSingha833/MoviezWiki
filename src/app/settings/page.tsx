@@ -1,7 +1,7 @@
 "use client";
 
 import { useSettings } from "@/context/SettingsContext";
-import { Settings, Globe, ShieldAlert, AlertTriangle, RefreshCcw, User, CheckCircle, XCircle, X, ShieldCheck, Sparkles, ExternalLink } from "lucide-react";
+import { Settings, Globe, ShieldAlert, AlertTriangle, RefreshCcw, User, CheckCircle, XCircle, X, ShieldCheck, Sparkles, ExternalLink, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useWishlist } from "@/context/WishlistContext";
@@ -10,6 +10,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { createPortal } from "react-dom";
+import DeleteAccountModal from "@/components/DeleteAccountModal";
 
 const PRESET_AVATARS = [
   { id: "knight", url: "/avatars/knight.jpg", label: "The Knight" },
@@ -87,6 +88,7 @@ export default function SettingsPage() {
 
   // Modal & Custom Alert States
   const [confirmModal, setConfirmModal] = useState<"factory_reset" | "revoke_consent" | null>(null);
+  const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
   const [customAlert, setCustomAlert] = useState<{
     show: boolean;
     type: "success" | "warning" | "error" | "info";
@@ -734,6 +736,32 @@ export default function SettingsPage() {
               </button>
             </div>
 
+            {/* Permanent Account Deletion Row */}
+            {authLoaded && user && (
+              <div className="bg-red-950/20 border border-red-500/25 hover:border-red-500/45 rounded-2xl p-4.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-all">
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <h4 className="text-sm font-bold text-white">Delete MoviezWiki Account</h4>
+                    <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-red-500/15 text-red-400 border border-red-500/30">
+                      Permanent
+                    </span>
+                  </div>
+                  <p className="text-xs text-neutral-400">
+                    Permanently deletes your authentication ID ({user.email || user.displayName || "Active Account"}), releases your @username, and wipes your Wishlist &amp; Custom Lists.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowDeleteAccountModal(true)}
+                  className="shrink-0 text-xs flex items-center gap-2 bg-red-600 hover:bg-red-500 text-white px-5 py-2.5 rounded-xl border border-red-400/30 transition-all font-extrabold shadow-[0_0_20px_rgba(239,68,68,0.25)] active:scale-95 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete Account</span>
+                </button>
+              </div>
+            )}
+
           </div>
         </section>
 
@@ -898,6 +926,25 @@ export default function SettingsPage() {
               </div>
             )}
           </AnimatePresence>
+
+          {/* PERMANENT ACCOUNT DELETION MODAL */}
+          <DeleteAccountModal
+            open={showDeleteAccountModal}
+            user={user}
+            username={currentUsername}
+            onClose={() => setShowDeleteAccountModal(false)}
+            onDeleted={() => {
+              setShowDeleteAccountModal(false);
+              setCurrentUsername(null);
+              setCurrentAvatar(null);
+              showAlert({
+                type: "success",
+                title: "Account Deleted Permanently",
+                message: "Your authentication ID, profile, wishlist, and custom lists have been erased.",
+                redirectUrl: "/login",
+              });
+            }}
+          />
 
           {/* CUSTOM ALERT BOX (REPLACING NATIVE ALERT) */}
           <AnimatePresence>

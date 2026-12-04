@@ -46,7 +46,18 @@ export default function DataDeletionPage() {
 
           <section className="space-y-4 text-sm text-neutral-300 leading-relaxed">
             <h2 className="text-lg font-black text-white">
-              Option 1: Revoke Facebook App Access
+              Option 1: Instant In-App Account Deletion (Recommended)
+            </h2>
+            <ol className="list-decimal pl-5 space-y-2">
+              <li>Sign in to your MoviezWiki account and open <Link href="/settings" className="text-[#F5C518] font-bold hover:underline">Settings</Link>.</li>
+              <li>Scroll to <strong className="text-white">Data Privacy &amp; System Control</strong> and click <strong className="text-rose-400">Delete Account</strong>.</li>
+              <li>Type <strong className="text-white">DELETE</strong> (and verify your identity if prompted) to immediately delete your Firebase Auth ID, public handle, wishlist, and custom lists.</li>
+            </ol>
+          </section>
+
+          <section className="space-y-4 text-sm text-neutral-300 leading-relaxed">
+            <h2 className="text-lg font-black text-white">
+              Option 2: Revoke Facebook App Access
             </h2>
             <ol className="list-decimal pl-5 space-y-2">
               <li>Log in to your Facebook account and navigate to <strong className="text-white">Settings &amp; Privacy → Settings</strong>.</li>
@@ -57,7 +68,7 @@ export default function DataDeletionPage() {
 
           <section className="space-y-4 text-sm text-neutral-300 leading-relaxed">
             <h2 className="text-lg font-black text-white">
-              Option 2: Request Complete Account &amp; Cloud Data Deletion
+              Option 3: Request Deletion via Email
             </h2>
             <p>
               To permanently erase your Firebase Authentication record, public profile, Master Wishlist, Custom Lists, comments, and watch history from our servers:
