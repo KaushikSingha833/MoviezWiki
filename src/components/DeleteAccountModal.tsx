@@ -11,6 +11,7 @@ import {
   reauthenticateWithPopup,
   User as FirebaseUser,
 } from "firebase/auth";
+import { doc, getDoc } from "firebase/firestore";
 import {
   AlertTriangle,
   Lock,
@@ -19,8 +20,13 @@ import {
   X,
   Eye,
   EyeOff,
+  Mail,
 } from "lucide-react";
+import { db } from "@/lib/firebase";
 import { deleteUserFirestoreData } from "@/lib/profiles";
+import { CodeSlotsStatus } from "@/components/CodeSlots";
+import { OtpVerificationView } from "@/components/auth/AuthShared";
+import { issueAndSendOtp } from "@/components/auth/authClientHelpers";
 
 interface DeleteAccountModalProps {
   open: boolean;
@@ -29,6 +35,8 @@ interface DeleteAccountModalProps {
   onClose: () => void;
   onDeleted: () => void;
 }
+
+type DeleteStep = "confirm" | "verify" | "otp";
 
 function getReadableDeleteError(err: unknown): string {
   const code =
@@ -51,7 +59,7 @@ function getReadableDeleteError(err: unknown): string {
     case "auth/too-many-requests":
       return "Too many verification attempts. Please wait a moment and try again.";
     default:
-      return message || "Unable to delete account right now. Please try again.";
+      return message || "Unable to complete verification right now. Please try again.";
   }
 }
 
@@ -62,12 +70,17 @@ export default function DeleteAccountModal({
   onClose,
   onDeleted,
 }: DeleteAccountModalProps) {
+  const [step, setStep] = useState<DeleteStep>("confirm");
   const [confirmText, setConfirmText] = useState("");
-  const [needsReauth, setNeedsReauth] = useState(false);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState("");
+
+  // Email OTP state (extra 2FA confirmation for OAuth accounts)
+  const [otp, setOtp] = useState("");
+  const [otpStatus, setOtpStatus] = useState<CodeSlotsStatus>("idle");
+  const [otpLoading, setOtpLoading] = useState(false);
 
   if (!open || !user) return null;
 
@@ -77,10 +90,12 @@ export default function DeleteAccountModal({
   const hasFacebook = providerIds.includes("facebook.com");
 
   const resetAndClose = () => {
-    if (isDeleting) return;
+    if (isBusy || otpLoading) return;
+    setStep("confirm");
     setConfirmText("");
-    setNeedsReauth(false);
     setPassword("");
+    setOtp("");
+    setOtpStatus("idle");
     setError("");
     onClose();
   };
@@ -88,51 +103,27 @@ export default function DeleteAccountModal({
   const executePurgeAndDelete = async () => {
     await deleteUserFirestoreData(user.uid, username, user.email);
     await deleteUser(user);
+    setStep("confirm");
     setConfirmText("");
-    setNeedsReauth(false);
     setPassword("");
+    setOtp("");
+    setOtpStatus("idle");
     setError("");
     onDeleted();
   };
 
-  const handlePrimaryDelete = async () => {
-    if (confirmText.trim().toUpperCase() !== "DELETE" || isDeleting) return;
+  const handleContinueFromConfirm = () => {
+    if (confirmText.trim().toUpperCase() !== "DELETE" || isBusy) return;
     setError("");
-
-    const lastSignIn = user.metadata?.lastSignInTime;
-    const ageMs = lastSignIn ? Date.now() - Date.parse(lastSignIn) : 0;
-    const isStaleSession = Number.isFinite(ageMs) && ageMs > 4 * 60 * 1000;
-
-    if (isStaleSession && !needsReauth) {
-      setNeedsReauth(true);
-      return;
-    }
-
-    setIsDeleting(true);
-    try {
-      await executePurgeAndDelete();
-    } catch (err: unknown) {
-      const code =
-        typeof err === "object" && err !== null && "code" in err
-          ? String((err as { code?: unknown }).code)
-          : "";
-      if (code === "auth/requires-recent-login") {
-        setNeedsReauth(true);
-        setError("For your security, please verify your identity below before permanent deletion.");
-      } else {
-        setError(getReadableDeleteError(err));
-      }
-    } finally {
-      setIsDeleting(false);
-    }
+    setStep("verify");
   };
 
-  const handleReauthAndDelete = async (
+  const handleVerifyMethod = async (
     method: "password" | "google" | "facebook"
   ) => {
-    if (isDeleting) return;
+    if (isBusy) return;
     setError("");
-    setIsDeleting(true);
+    setIsBusy(true);
 
     try {
       if (method === "password") {
@@ -141,19 +132,77 @@ export default function DeleteAccountModal({
         }
         const cred = EmailAuthProvider.credential(user.email, password);
         await reauthenticateWithCredential(user, cred);
-      } else if (method === "google") {
-        await reauthenticateWithPopup(user, new GoogleAuthProvider());
+        await executePurgeAndDelete();
+        return;
+      }
+
+      if (method === "google") {
+        const googleProvider = new GoogleAuthProvider();
+        googleProvider.setCustomParameters({ prompt: "select_account" });
+        await reauthenticateWithPopup(user, googleProvider);
       } else {
         const fbProvider = new FacebookAuthProvider();
         fbProvider.addScope("email");
         await reauthenticateWithPopup(user, fbProvider);
       }
 
-      await executePurgeAndDelete();
+      // Require a 6-digit email OTP check after OAuth popup so unlocked browsers cannot delete an account with one click
+      if (user.email) {
+        const sent = await issueAndSendOtp(user.email, "delete");
+        if (!sent) {
+          throw new Error(
+            "Unable to send deletion security code to your email. Please try again."
+          );
+        }
+        setOtp("");
+        setOtpStatus("idle");
+        setStep("otp");
+      } else {
+        await executePurgeAndDelete();
+      }
     } catch (err: unknown) {
       setError(getReadableDeleteError(err));
     } finally {
-      setIsDeleting(false);
+      setIsBusy(false);
+    }
+  };
+
+  const handleSendOtpOnly = async (): Promise<boolean> => {
+    if (!user.email) return false;
+    setError("");
+    setIsBusy(true);
+    try {
+      const sent = await issueAndSendOtp(user.email, "delete");
+      if (!sent) {
+        setError("Failed to send verification code to your email.");
+        return false;
+      }
+      setStep("otp");
+      return true;
+    } catch (err: unknown) {
+      setError(getReadableDeleteError(err));
+      return false;
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleVerifyDeletionOtp = async (code: string): Promise<boolean> => {
+    if (!user.email) return false;
+    setError("");
+    setOtpLoading(true);
+    try {
+      const otpDoc = await getDoc(doc(db, "otps", user.email));
+      if (!otpDoc.exists() || otpDoc.data().code !== code) {
+        throw new Error("Invalid or expired security code.");
+      }
+      await executePurgeAndDelete();
+      return true;
+    } catch (err: unknown) {
+      setError(getReadableDeleteError(err));
+      return false;
+    } finally {
+      setOtpLoading(false);
     }
   };
 
@@ -176,38 +225,42 @@ export default function DeleteAccountModal({
           <button
             type="button"
             onClick={resetAndClose}
-            disabled={isDeleting}
+            disabled={isBusy || otpLoading}
             className="absolute top-4 right-4 p-2 text-neutral-400 hover:text-white rounded-xl hover:bg-white/10 transition-colors cursor-pointer"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
           </button>
 
-          <div className="flex flex-col items-center text-center mb-5 relative z-10">
-            <div className="w-14 h-14 rounded-2xl bg-red-500/15 border border-red-500/35 text-red-400 flex items-center justify-center mb-3 shadow-[0_0_25px_rgba(239,68,68,0.25)]">
-              {needsReauth ? (
-                <Lock className="w-6 h-6" />
-              ) : (
-                <ShieldAlert className="w-7 h-7" />
-              )}
+          {step !== "otp" && (
+            <div className="flex flex-col items-center text-center mb-5 relative z-10">
+              <div className="w-14 h-14 rounded-2xl bg-red-500/15 border border-red-500/35 text-red-400 flex items-center justify-center mb-3 shadow-[0_0_25px_rgba(239,68,68,0.25)]">
+                {step === "verify" ? (
+                  <Lock className="w-6 h-6" />
+                ) : (
+                  <ShieldAlert className="w-7 h-7" />
+                )}
+              </div>
+
+              <span className="text-[10px] font-black uppercase tracking-widest px-3 py-0.5 rounded-full bg-red-500/10 border border-red-500/25 text-red-400 mb-2">
+                {step === "verify"
+                  ? "Step 2 of 2 · Identity Check"
+                  : "Step 1 of 2 · Irreversible Action"}
+              </span>
+
+              <h3 className="text-xl font-black text-white tracking-tight">
+                {step === "verify"
+                  ? "Verify Identity to Delete"
+                  : "Delete MoviezWiki Account?"}
+              </h3>
+              <p className="text-xs text-neutral-400 mt-1.5 leading-relaxed">
+                Signed in as{" "}
+                <strong className="text-white">
+                  {user.email || user.displayName || user.uid}
+                </strong>
+              </p>
             </div>
-
-            <span className="text-[10px] font-black uppercase tracking-widest px-3 py-0.5 rounded-full bg-red-500/10 border border-red-500/25 text-red-400 mb-2">
-              {needsReauth ? "Security Verification" : "Irreversible Action"}
-            </span>
-
-            <h3 className="text-xl font-black text-white tracking-tight">
-              {needsReauth
-                ? "Verify Identity to Delete"
-                : "Delete MoviezWiki Account?"}
-            </h3>
-            <p className="text-xs text-neutral-400 mt-1.5 leading-relaxed">
-              Signed in as{" "}
-              <strong className="text-white">
-                {user.email || user.displayName || user.uid}
-              </strong>
-            </p>
-          </div>
+          )}
 
           {error && (
             <div className="mb-4 p-3 rounded-xl bg-red-500/15 border border-red-500/35 text-xs text-red-300 flex items-start gap-2 relative z-10">
@@ -216,7 +269,7 @@ export default function DeleteAccountModal({
             </div>
           )}
 
-          {!needsReauth ? (
+          {step === "confirm" ? (
             <div className="space-y-4 relative z-10">
               <div className="bg-black/50 border border-white/[0.08] rounded-2xl p-3.5 text-xs space-y-1.5 text-neutral-300">
                 <div className="flex justify-between">
@@ -241,7 +294,7 @@ export default function DeleteAccountModal({
 
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-neutral-400 mb-2">
-                  Type <span className="text-red-400 font-black">DELETE</span> to confirm
+                  Type <span className="text-red-400 font-black">DELETE</span> to continue
                 </label>
                 <input
                   type="text"
@@ -257,34 +310,27 @@ export default function DeleteAccountModal({
                 <button
                   type="button"
                   onClick={resetAndClose}
-                  disabled={isDeleting}
                   className="py-3 px-4 rounded-xl text-xs font-bold text-neutral-300 bg-neutral-800/80 hover:bg-neutral-700 border border-neutral-700 transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
-                  onClick={handlePrimaryDelete}
-                  disabled={
-                    confirmText.trim().toUpperCase() !== "DELETE" || isDeleting
-                  }
+                  onClick={handleContinueFromConfirm}
+                  disabled={confirmText.trim().toUpperCase() !== "DELETE"}
                   className="py-3 px-4 rounded-xl text-xs font-black text-white bg-red-600 hover:bg-red-500 disabled:opacity-40 disabled:pointer-events-none transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-[0_0_20px_rgba(239,68,68,0.35)]"
                 >
-                  {isDeleting ? (
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  ) : (
-                    <>
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Delete Forever</span>
-                    </>
-                  )}
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>Continue</span>
                 </button>
               </div>
             </div>
-          ) : (
+          ) : step === "verify" ? (
             <div className="space-y-3 relative z-10">
               <p className="text-xs text-neutral-400 text-center leading-relaxed mb-2">
-                Re-verify your account once to complete permanent deletion of your ID and data.
+                {hasPassword
+                  ? "Confirm your current password to permanently delete your account."
+                  : "Re-authenticate your account and confirm with a 6-digit email OTP code."}
               </p>
 
               {hasPassword && (
@@ -311,11 +357,11 @@ export default function DeleteAccountModal({
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleReauthAndDelete("password")}
-                    disabled={!password || isDeleting}
+                    onClick={() => handleVerifyMethod("password")}
+                    disabled={!password || isBusy}
                     className="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-40 text-white text-xs font-black flex items-center justify-center gap-2 cursor-pointer"
                   >
-                    {isDeleting ? (
+                    {isBusy ? (
                       <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                     ) : (
                       <>
@@ -330,33 +376,65 @@ export default function DeleteAccountModal({
               {hasGoogle && (
                 <button
                   type="button"
-                  onClick={() => handleReauthAndDelete("google")}
-                  disabled={isDeleting}
-                  className="w-full py-3 px-4 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/15 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  onClick={() => handleVerifyMethod("google")}
+                  disabled={isBusy}
+                  className="w-full py-3 px-4 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/15 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  <span>Verify with Google &amp; Delete Account</span>
+                  {isBusy ? (
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <>
+                      <Mail className="w-4 h-4 text-[#F5C518]" />
+                      <span>Verify with Google + Email OTP</span>
+                    </>
+                  )}
                 </button>
               )}
 
               {hasFacebook && (
                 <button
                   type="button"
-                  onClick={() => handleReauthAndDelete("facebook")}
-                  disabled={isDeleting}
-                  className="w-full py-3 px-4 rounded-xl bg-[#1877F2]/20 hover:bg-[#1877F2]/30 border border-[#1877F2]/45 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  onClick={() => handleVerifyMethod("facebook")}
+                  disabled={isBusy}
+                  className="w-full py-3 px-4 rounded-xl bg-[#1877F2]/20 hover:bg-[#1877F2]/30 border border-[#1877F2]/45 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  <span>Verify with Facebook &amp; Delete Account</span>
+                  {isBusy ? (
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <span>Verify with Facebook + Email OTP</span>
+                  )}
                 </button>
               )}
 
               <button
                 type="button"
-                onClick={resetAndClose}
-                disabled={isDeleting}
+                onClick={() => {
+                  setStep("confirm");
+                  setError("");
+                }}
+                disabled={isBusy}
                 className="w-full py-2.5 rounded-xl text-xs font-bold text-neutral-400 hover:text-white transition-colors cursor-pointer"
               >
-                Cancel
+                ← Back
               </button>
+            </div>
+          ) : (
+            <div className="relative z-10 pt-2">
+              <OtpVerificationView
+                email={user.email || ""}
+                heading="Confirm Permanent Deletion"
+                otp={otp}
+                otpStatus={otpStatus}
+                otpLoading={otpLoading}
+                submitLabel="Confirm & Delete Account"
+                cancelLabel="Cancel Deletion"
+                cancelDanger
+                onChangeOtp={setOtp}
+                onVerifyOtp={handleVerifyDeletionOtp}
+                onStatusChange={setOtpStatus}
+                onResendOtp={handleSendOtpOnly}
+                onCancel={resetAndClose}
+              />
             </div>
           )}
         </motion.div>

@@ -109,8 +109,7 @@ html {
 }
 
 .content-auto {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 340px;
+  contain: layout style;
 }
 
 .gpu-accelerated {

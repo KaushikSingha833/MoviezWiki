@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -30,8 +30,6 @@ import {
   EyeOff,
   ArrowRight,
   Check,
-  CheckCircle2,
-  Circle,
 } from "lucide-react";
 import { CodeSlotsStatus } from "@/components/CodeSlots";
 import AuthShell, { formatAuthError } from "@/components/auth/AuthShell";
@@ -39,10 +37,12 @@ import {
   AuthErrorBanner,
   SocialAuthButtons,
   OtpVerificationView,
+  PasswordStrengthMeter,
 } from "@/components/auth/AuthShared";
 import {
   checkAuthRateLimit,
   issueAndSendOtp,
+  evaluatePasswordStrength,
 } from "@/components/auth/authClientHelpers";
 
 export default function UnifiedAuthPage({
@@ -98,43 +98,11 @@ export default function UnifiedAuthPage({
   };
 
   // Real-time Password Strength (Register Mode)
-  const pwdValid = useMemo(
-    () => ({
-      length: password.length >= 8,
-      upper: /[A-Z]/.test(password),
-      lower: /[a-z]/.test(password),
-      number: /[0-9]/.test(password),
-      special: /[@$!%*?&_#^]/.test(password),
-    }),
-    [password]
-  );
-
-  const passedRulesCount = Object.values(pwdValid).filter(Boolean).length;
-  const isPasswordSecure = passedRulesCount === 5;
-
-  const strengthLabel =
-    passedRulesCount === 0
-      ? "Enter a password"
-      : passedRulesCount <= 2
-      ? "Weak"
-      : passedRulesCount <= 4
-      ? "Almost there"
-      : "Vault-Grade";
-
-  const strengthColor =
-    passedRulesCount <= 2
-      ? "bg-rose-500"
-      : passedRulesCount <= 4
-      ? "bg-amber-400"
-      : "bg-emerald-400";
-
-  const ruleItems = [
-    { ok: pwdValid.length, label: "8+ characters" },
-    { ok: pwdValid.upper, label: "1 uppercase (A–Z)" },
-    { ok: pwdValid.lower, label: "1 lowercase (a–z)" },
-    { ok: pwdValid.number, label: "1 number (0–9)" },
-    { ok: pwdValid.special, label: "1 symbol (@$!%*?&)" },
-  ];
+  const {
+    isSecure: isPasswordSecure,
+    label: strengthLabel,
+    labelColor: strengthLabelColor,
+  } = evaluatePasswordStrength(password);
 
   // Login Handler
   const handleLogin = async (e: React.FormEvent) => {
@@ -153,7 +121,7 @@ export default function UnifiedAuthPage({
       await setPersistence(auth, inMemoryPersistence);
       await signInWithEmailAndPassword(auth, email, password);
 
-      const sent = await issueAndSendOtp(email);
+      const sent = await issueAndSendOtp(email, "login");
       if (!sent) {
         throw new Error("Failed to send verification email. Please try again.");
       }
@@ -202,7 +170,7 @@ export default function UnifiedAuthPage({
         });
       }
 
-      const sent = await issueAndSendOtp(email);
+      const sent = await issueAndSendOtp(email, "register");
       if (!sent) {
         throw new Error("Failed to send verification email.");
       }
@@ -222,7 +190,7 @@ export default function UnifiedAuthPage({
   const handleResendOtp = async (): Promise<boolean> => {
     setError("");
     try {
-      const sent = await issueAndSendOtp(email);
+      const sent = await issueAndSendOtp(email, mode);
       if (!sent) {
         setError("Failed to resend verification email.");
         return false;
@@ -620,13 +588,7 @@ export default function UnifiedAuthPage({
                     Password
                   </label>
                   <span
-                    className={`text-[10px] font-black uppercase tracking-wider ${
-                      passedRulesCount === 5
-                        ? "text-emerald-400"
-                        : passedRulesCount >= 3
-                        ? "text-amber-400"
-                        : "text-neutral-500"
-                    }`}
+                    className={`text-[10px] font-black uppercase tracking-wider ${strengthLabelColor}`}
                   >
                     {strengthLabel}
                   </span>
@@ -658,38 +620,7 @@ export default function UnifiedAuthPage({
                 </div>
 
                 {/* Password Strength Meter & Checklist */}
-                <div className="mt-3 p-3.5 rounded-2xl bg-black/40 border border-white/[0.07] space-y-3">
-                  <div className="grid grid-cols-5 gap-1.5">
-                    {Array.from({ length: 5 }).map((_, i) => (
-                      <div
-                        key={i}
-                        className={`h-1.5 rounded-full transition-all duration-300 ${
-                          i < passedRulesCount ? strengthColor : "bg-white/10"
-                        }`}
-                      />
-                    ))}
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-y-1.5 gap-x-2 text-[11px]">
-                    {ruleItems.map((rule) => (
-                      <div
-                        key={rule.label}
-                        className={`flex items-center gap-1.5 transition-colors ${
-                          rule.ok
-                            ? "text-emerald-400 font-semibold"
-                            : "text-neutral-500"
-                        }`}
-                      >
-                        {rule.ok ? (
-                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                        ) : (
-                          <Circle className="w-3.5 h-3.5 shrink-0" />
-                        )}
-                        <span>{rule.label}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                <PasswordStrengthMeter password={password} />
               </div>
 
               {/* Submit Button */}

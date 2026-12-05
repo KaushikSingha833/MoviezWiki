@@ -72,25 +72,50 @@ export const getFollowState = async (myUid: string, targetUid: string): Promise<
 };
 
 /**
- * Extracts active numerical metrics for an Instagram-style persona dashboard.
+ * Resolves only active (non-deleted) user profiles for a network subcollection.
+ * When the owner inspects their own network, orphaned UIDs from deleted accounts are pruned.
  */
-export const getNetworkCounts = async (targetUid: string) => {
+async function resolveActiveNetworkProfiles(
+  targetUid: string,
+  type: "followers" | "following",
+  currentUid?: string
+): Promise<UserProfile[]> {
+  const listRef = collection(db, "users", targetUid, type);
+  const snap = await getDocs(listRef);
+  if (snap.empty) return [];
+
+  const isOwner = Boolean(currentUid && currentUid === targetUid);
+
+  const resolved = await Promise.all(
+    snap.docs.map(async (docSnap) => {
+      const profile = await getMyProfile(docSnap.id);
+      if (!profile && isOwner) {
+        // Best-effort cleanup of orphaned UID doc left behind by deleted accounts
+        deleteDoc(docSnap.ref).catch(() => {});
+      }
+      return profile;
+    })
+  );
+
+  return resolved.filter((profile): profile is UserProfile => Boolean(profile));
+}
+
+/**
+ * Extracts active numerical metrics for an Instagram-style persona dashboard.
+ * Excludes orphaned references from deleted accounts so counts stay accurate.
+ */
+export const getNetworkCounts = async (targetUid: string, currentUid?: string) => {
   if (!targetUid) return { followers: 0, following: 0 };
 
   try {
-    // For large scale production (millions of users), this approach requires Cloud Functions maintaining integer states.
-    // However, for this architectural phase, reading the snapshot `.size` is 100% accurate and functional.
-    const followersRef = collection(db, "users", targetUid, "followers");
-    const followingRef = collection(db, "users", targetUid, "following");
-
-    const [followersSnap, followingSnap] = await Promise.all([
-      getDocs(followersRef),
-      getDocs(followingRef)
+    const [activeFollowers, activeFollowing] = await Promise.all([
+      resolveActiveNetworkProfiles(targetUid, "followers", currentUid),
+      resolveActiveNetworkProfiles(targetUid, "following", currentUid)
     ]);
 
     return {
-      followers: followersSnap.size,
-      following: followingSnap.size
+      followers: activeFollowers.length,
+      following: activeFollowing.length
     };
   } catch (error) {
     console.error("Network Metrics retrieval failed", error);
@@ -99,26 +124,17 @@ export const getNetworkCounts = async (targetUid: string) => {
 };
 
 /**
- * Extracts a concrete list of user profiles representing the network (followers/following)
+ * Extracts a concrete list of active user profiles representing the network (followers/following)
  */
-export const getNetworkList = async (targetUid: string, type: "followers" | "following"): Promise<UserProfile[]> => {
+export const getNetworkList = async (
+  targetUid: string,
+  type: "followers" | "following",
+  currentUid?: string
+): Promise<UserProfile[]> => {
   if (!targetUid) return [];
 
   try {
-    const listRef = collection(db, "users", targetUid, type);
-    const snap = await getDocs(listRef);
-    
-    // We only have UIDs, so we map them to fetch actual public profiles
-    const profiles: UserProfile[] = [];
-    
-    // Using a simple loop is fine for small networks. For massive influencers, this would need pagination.
-    for (const doc of snap.docs) {
-      const uid = doc.id;
-      const profile = await getMyProfile(uid); 
-      if (profile) profiles.push(profile);
-    }
-    
-    return profiles;
+    return await resolveActiveNetworkProfiles(targetUid, type, currentUid);
   } catch (error) {
     console.error(`Failed to fetch ${type}:`, error);
     return [];

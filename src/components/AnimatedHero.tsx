@@ -27,6 +27,7 @@ export default function AnimatedHero({ movies, badgeText = "Trending Worldwide" 
   useEffect(() => {
     if (!movies || movies.length === 0 || isPaused) return;
     const interval = setInterval(() => {
+      if (document.hidden) return;
       setActiveIndex((prev) => (prev + 1) % movies.length);
     }, 8000); // 8 seconds per slide
     return () => clearInterval(interval);
@@ -49,9 +50,8 @@ export default function AnimatedHero({ movies, badgeText = "Trending Worldwide" 
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.8, ease: "easeInOut" }}
-          className="absolute inset-0 z-0 transform-gpu"
-          style={{ willChange: "opacity" }}
+          transition={{ duration: 0.5, ease: "easeInOut" }}
+          className="absolute inset-0 z-0"
         >
           <img 
             src={`${BACKDROP_BASE_URL}${currentMovie.backdrop_path}`}
@@ -118,7 +118,7 @@ export default function AnimatedHero({ movies, badgeText = "Trending Worldwide" 
                 {getGenreNames(currentMovie.genre_ids).slice(0, 4).map((genre, idx) => (
                   <span 
                     key={idx} 
-                    className="text-xs font-semibold text-neutral-300 border border-white/10 bg-black/40 backdrop-blur-md rounded-full px-3 py-1 flex items-center shadow-sm"
+                    className="text-xs font-semibold text-neutral-300 border border-white/10 bg-black/65 rounded-full px-3 py-1 flex items-center shadow-sm"
                   >
                     <span className="w-1.5 h-1.5 rounded-full bg-[#F5C518] mr-2 opacity-80" />
                     {genre}

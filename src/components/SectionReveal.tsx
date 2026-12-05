@@ -5,12 +5,11 @@ import { motion } from "framer-motion";
 export default function SectionReveal({ children }: { children: React.ReactNode }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 16 }}
+      initial={{ opacity: 0, y: 12 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "100px" }}
-      transition={{ duration: 0.45, ease: [0.25, 0.1, 0.25, 1] }}
-      className="w-full transform-gpu"
-      style={{ willChange: "opacity, transform" }}
+      viewport={{ once: true, amount: "some" }}
+      transition={{ duration: 0.35, ease: "easeOut" }}
+      className="w-full"
     >
       {children}
     </motion.div>

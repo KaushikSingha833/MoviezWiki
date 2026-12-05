@@ -1,24 +1,10 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { motion, Variants } from "framer-motion";
 import { Sparkles, ChevronLeft, ChevronRight } from "lucide-react";
 import ActorModal from "./ActorModal";
 
 const IMAGE_BASE_URL = "https://image.tmdb.org/t/p/w342";
-
-const container: Variants = {
-  hidden: { opacity: 0 },
-  show: {
-    opacity: 1,
-    transition: { staggerChildren: 0.05 }
-  }
-};
-
-const item: Variants = {
-  hidden: { opacity: 0, scale: 0.95, y: 15 },
-  show: { opacity: 1, scale: 1, y: 0, transition: { duration: 0.35, ease: "easeOut" } }
-};
 
 export default function CelebrityRow({ celebrities, title = "A-List Celebrities" }: { celebrities: any[], title?: string }) {
   const [selectedActorId, setSelectedActorId] = useState<number | null>(null);
@@ -64,37 +50,32 @@ export default function CelebrityRow({ celebrities, title = "A-List Celebrities"
         <ChevronRight className="w-6 h-6 stroke-[2.5]" />
       </button>
 
-      <motion.div 
+      <div 
         ref={carouselRef}
-        variants={container}
-        initial="hidden"
-        whileInView="show"
-        viewport={{ once: true, margin: "100px" }}
         className="flex space-x-4 md:space-x-5 overflow-x-auto pb-6 md:pb-8 scrollbar-hide snap-x px-2 smooth-scroll-x"
       >
         {celebrities.slice(0, 12).map((person: any, idx: number) => (
-          <motion.div 
+          <div 
             key={person.id} 
-            variants={item}
             onClick={() => setSelectedActorId(person.id)}
-            className="relative flex-shrink-0 snap-start w-36 sm:w-44 lg:w-48 aspect-[3/4] rounded-3xl overflow-hidden group cursor-pointer border border-white/10 hover:border-[#F5C518]/70 shadow-2xl transition-all duration-300 hover:scale-[1.03] bg-gradient-to-b from-neutral-900 via-neutral-950 to-black"
+            className="relative flex-shrink-0 snap-start w-36 sm:w-44 lg:w-48 aspect-[3/4] rounded-3xl overflow-hidden group cursor-pointer border border-white/10 hover:border-[#F5C518]/70 shadow-2xl transition-[transform,border-color] duration-200 hover:scale-[1.03] bg-gradient-to-b from-neutral-900 via-neutral-950 to-black"
           >
             <img 
               src={person.profile_path ? `${IMAGE_BASE_URL}${person.profile_path}` : 'https://via.placeholder.com/300x450'} 
               alt={person.name}
-              className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
+              className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300 ease-out"
               loading="lazy"
               decoding="async"
             />
             
             {/* VIP Starlight Top Pill */}
-            <div className="absolute top-3 left-3 z-20 flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-[9px] font-bold text-amber-300 shadow-md">
+            <div className="absolute top-3 left-3 z-20 flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/75 border border-white/15 text-[9px] font-bold text-amber-300 shadow-md">
               <span className="text-[#F5C518]">★</span>
               <span>#{idx + 1} ICON</span>
             </div>
 
             {/* Cinematic Gradient Fade */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent group-hover:from-black/95 transition-all duration-300" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent group-hover:from-black/95 transition-opacity duration-200" />
             
             <div className="absolute bottom-0 left-0 w-full p-3.5 md:p-4 transform translate-y-0.5 group-hover:translate-y-0 transition-transform duration-300">
               <p className="text-white font-black text-sm md:text-base truncate drop-shadow-md group-hover:text-[#F5C518] transition-colors">
@@ -112,9 +93,9 @@ export default function CelebrityRow({ celebrities, title = "A-List Celebrities"
               </div>
               <div className="w-8 h-0.5 bg-[#F5C518] mt-2 group-hover:w-full transition-all duration-500 ease-out rounded-full" />
             </div>
-          </motion.div>
+          </div>
         ))}
-      </motion.div>
+      </div>
 
       {selectedActorId && (
         <ActorModal personId={selectedActorId} onClose={() => setSelectedActorId(null)} />

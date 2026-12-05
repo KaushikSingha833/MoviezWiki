@@ -137,7 +137,7 @@ export default function PublicProfilePage({ params }: { params: Promise<{ userna
         setLoading(false);
         
         if (data) {
-           getNetworkCounts(data.uid).then(counts => {
+           getNetworkCounts(data.uid, user.uid).then(counts => {
              setFollowersCount(counts.followers);
              setFollowingCount(counts.following);
            });
@@ -190,8 +190,13 @@ export default function PublicProfilePage({ params }: { params: Promise<{ userna
     if (!profile || user?.uid !== profile.uid) return; // Only owner can see this
     setShowNetworkModal(type);
     setLoadingNetwork(true);
-    const results = await getNetworkList(profile.uid, type);
+    const results = await getNetworkList(profile.uid, type, user.uid);
     setNetworkUsers(results);
+    if (type === "followers") {
+      setFollowersCount(results.length);
+    } else {
+      setFollowingCount(results.length);
+    }
     setLoadingNetwork(false);
   };
 

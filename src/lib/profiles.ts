@@ -210,6 +210,18 @@ export const deleteUserFirestoreData = async (
 ): Promise<void> => {
   if (!uid) return;
 
+  // Remove our UID from every user's `followers` subcollection we were following
+  try {
+    const followingSnap = await getDocs(collection(db, "users", uid, "following"));
+    await Promise.all(
+      followingSnap.docs.map((followedDoc) =>
+        deleteDoc(doc(db, "users", followedDoc.id, "followers", uid)).catch(() => {})
+      )
+    );
+  } catch {
+    // Ignore cross-user cleanup errors so deletion continues
+  }
+
   const subcollections = ["wishlist", "lists", "notifications", "followers", "following"];
   for (const sub of subcollections) {
     try {

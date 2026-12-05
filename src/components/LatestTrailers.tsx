@@ -66,7 +66,7 @@ export default function LatestTrailers({ movies }: { movies: any[] }) {
   };
 
   return (
-    <div className="flex flex-col lg:flex-row gap-5 bg-gradient-to-br from-neutral-900/90 via-neutral-950 to-black p-4 sm:p-6 rounded-3xl border border-white/10 shadow-[0_25px_60px_rgba(0,0,0,0.85)] backdrop-blur-2xl content-auto">
+    <div className="flex flex-col lg:flex-row gap-5 bg-gradient-to-br from-neutral-900/95 via-neutral-950 to-black p-4 sm:p-6 rounded-3xl border border-white/10 shadow-[0_25px_60px_rgba(0,0,0,0.85)] content-auto">
       {/* Main Cinema Screen */}
       <div className="w-full lg:w-[70%] flex flex-col bg-black rounded-2xl overflow-hidden relative shadow-2xl border border-white/10 group">
         

@@ -156,7 +156,7 @@ export default async function HomePage() {
         </SectionReveal>
 
         <SectionReveal>
-          <div id="top10" className="py-8 md:py-10 px-2 sm:px-4 bg-gradient-to-b from-white/[0.04] via-black/40 to-black/60 rounded-3xl border border-white/10 backdrop-blur-2xl shadow-[0_20px_60px_rgba(0,0,0,0.85)]">
+          <div id="top10" className="py-8 md:py-10 px-2 sm:px-4 bg-gradient-to-b from-[#131319] via-[#0b0b0f] to-[#070709] rounded-3xl border border-white/10 shadow-[0_20px_60px_rgba(0,0,0,0.85)]">
             <TopTenCarousel 
               title={topTenMovieTitle} 
               items={trending.results} 

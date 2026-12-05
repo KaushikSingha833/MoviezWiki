@@ -1,166 +1,256 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { sendPasswordResetEmail } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import Link from "next/link";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Mail,
+  ArrowRight,
+  ArrowLeft,
+  CheckCircle2,
+  RefreshCw,
+  KeyRound,
+  Info,
+} from "lucide-react";
+import AuthShell, { formatAuthError } from "@/components/auth/AuthShell";
+import { AuthErrorBanner } from "@/components/auth/AuthShared";
+
+function formatResetError(err: unknown): string {
+  const code =
+    typeof err === "object" && err !== null && "code" in err
+      ? String((err as { code?: unknown }).code)
+      : "";
+
+  if (code === "auth/user-not-found") {
+    return "No MoviezWiki account was found with that email address. Double-check the spelling or create a new account.";
+  }
+
+  return formatAuthError(
+    err,
+    "Failed to send password reset email. Please try again."
+  );
+}
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
-  const [message, setMessage] = useState("");
+  const [submittedEmail, setSubmittedEmail] = useState("");
+  const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
 
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmed = email.trim();
+    if (!trimmed) return;
+
     setError("");
-    setMessage("");
     setLoading(true);
 
     try {
-      await sendPasswordResetEmail(auth, email);
-      setMessage("Check your inbox! We have sent a link to reset your password.");
-    } catch (err: any) {
-      setError(err.message || "Failed to send password reset email. Please try again.");
+      await sendPasswordResetEmail(auth, trimmed);
+      setSubmittedEmail(trimmed);
+      setSent(true);
+      setCooldown(30);
+    } catch (err: unknown) {
+      setError(formatResetError(err));
     } finally {
       setLoading(false);
     }
   };
 
+  const handleResend = async () => {
+    if (cooldown > 0 || resending || !submittedEmail) return;
+    setError("");
+    setResending(true);
+
+    try {
+      await sendPasswordResetEmail(auth, submittedEmail);
+      setCooldown(30);
+    } catch (err: unknown) {
+      setError(formatResetError(err));
+    } finally {
+      setResending(false);
+    }
+  };
+
+  const handleUseDifferentEmail = () => {
+    setSent(false);
+    setError("");
+    setCooldown(0);
+  };
+
   return (
-    <div className="min-h-screen bg-[#121212] flex flex-col lg:flex-row w-full text-white font-sans overflow-hidden">
-      {/* Left Column - Visual / Photo Side */}
-      <div className="hidden lg:flex lg:w-[55%] relative flex-col justify-between p-12 bg-black overflow-hidden border-r border-neutral-800">
-        <div 
-          className="absolute inset-0 bg-cover bg-center transition-transform duration-1000 transform hover:scale-105"
-          style={{ 
-            backgroundImage: `url('https://images.unsplash.com/photo-1478720568477-152d9b164e26?q=80&w=2070&auto=format&fit=crop')` 
-          }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#121212] via-[#121212]/40 to-transparent" />
-        <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/30 to-[#121212]" />
+    <AuthShell
+      mode="recovery"
+      disableSwitch
+      title={sent ? "Check Your Inbox" : "Reset Password"}
+      subtitle={
+        sent
+          ? "We've dispatched a secure password recovery link to your email address."
+          : "Enter your account email and we'll send you a secure link to set a new password."
+      }
+    >
+      <AuthErrorBanner error={error} />
 
-        <div className="relative z-10">
-          <Link href="/" className="inline-flex items-center gap-2 text-3xl font-black text-[#F5C518] tracking-wider hover:opacity-90 transition-opacity drop-shadow-md">
-            <span>🎬</span> MoviezWiki
-          </Link>
-        </div>
+      <AnimatePresence mode="wait">
+        {sent ? (
+          <motion.div
+            key="reset-sent"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.22 }}
+            className="space-y-5"
+          >
+            <div className="rounded-2xl bg-emerald-500/[0.08] border border-emerald-500/25 p-5 text-center space-y-3">
+              <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 shadow-[0_0_24px_rgba(16,185,129,0.2)]">
+                <CheckCircle2 className="w-6 h-6" />
+              </div>
 
-        <div className="relative z-10 max-w-xl my-auto py-12">
-          <div className="mb-8 p-6 rounded-2xl bg-neutral-900/75 border border-neutral-700/60 backdrop-blur-md shadow-2xl">
-            <div className="flex items-center gap-2 mb-3">
-              <span className="text-xs font-bold bg-amber-500/20 text-[#F5C518] border border-[#F5C518]/30 px-3 py-1 rounded-full uppercase tracking-wider">
-                🔒 Account Recovery
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-white">
+                  Reset link sent to
+                </p>
+                <p className="text-sm font-black text-[#F5C518] break-all">
+                  {submittedEmail}
+                </p>
+              </div>
+
+              <p className="text-xs text-neutral-400 leading-relaxed pt-1">
+                Open the email and follow the link to choose a new password.
+                If you don&apos;t see it within a minute, check your Spam or
+                Promotions folder.
+              </p>
+            </div>
+
+            <Link
+              href="/login"
+              className="w-full bg-gradient-to-r from-[#F5C518] via-amber-400 to-yellow-500 hover:from-yellow-300 hover:to-amber-400 text-black font-black py-3.5 px-4 rounded-xl shadow-[0_8px_30px_rgba(245,197,24,0.28)] hover:shadow-[0_10px_35px_rgba(245,197,24,0.4)] transition-all duration-200 hover:-translate-y-0.5 flex items-center justify-center gap-2 text-sm"
+            >
+              <span>Return to Sign In</span>
+              <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+            </Link>
+
+            <div className="flex items-center justify-between text-xs pt-3 border-t border-white/[0.07]">
+              <button
+                type="button"
+                onClick={handleResend}
+                disabled={cooldown > 0 || resending}
+                className="inline-flex items-center gap-1.5 font-bold text-[#F5C518] hover:text-yellow-300 disabled:text-neutral-500 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${resending ? "animate-spin" : ""}`}
+                />
+                <span>
+                  {resending
+                    ? "Sending..."
+                    : cooldown > 0
+                    ? `Resend in ${cooldown}s`
+                    : "Resend Link"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleUseDifferentEmail}
+                className="font-semibold text-neutral-400 hover:text-white transition-colors cursor-pointer"
+              >
+                Use different email
+              </button>
+            </div>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="reset-form"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.22 }}
+          >
+            <div className="mb-5 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F5C518]/10 border border-[#F5C518]/25 text-[#F5C518] text-[11px] font-black uppercase tracking-wider">
+              <KeyRound className="w-3.5 h-3.5" />
+              <span>Account Recovery</span>
+            </div>
+
+            <form onSubmit={handleResetPassword} className="space-y-5">
+              <div>
+                <label
+                  htmlFor="reset-email"
+                  className="block text-[11px] font-bold text-neutral-400 uppercase tracking-widest mb-2"
+                >
+                  Email Address
+                </label>
+                <div className="relative group">
+                  <Mail className="w-4 h-4 text-neutral-500 group-focus-within:text-[#F5C518] transition-colors absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="reset-email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full bg-black/50 border border-white/10 hover:border-white/20 focus:border-[#F5C518]/70 focus:ring-2 focus:ring-[#F5C518]/15 text-white rounded-xl pl-11 pr-4 py-3.5 text-sm placeholder-neutral-600 focus:outline-none transition-all"
+                    placeholder="name@example.com"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full bg-gradient-to-r from-[#F5C518] via-amber-400 to-yellow-500 hover:from-yellow-300 hover:to-amber-400 text-black font-black py-3.5 px-4 rounded-xl shadow-[0_8px_30px_rgba(245,197,24,0.28)] hover:shadow-[0_10px_35px_rgba(245,197,24,0.4)] transition-all duration-200 hover:-translate-y-0.5 disabled:opacity-50 disabled:pointer-events-none flex items-center justify-center gap-2 text-sm cursor-pointer"
+              >
+                {loading ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
+                    <span>Sending Reset Link...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Send Reset Link</span>
+                    <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+                  </>
+                )}
+              </button>
+            </form>
+
+            <div className="mt-5 rounded-xl bg-white/[0.03] border border-white/[0.07] p-3.5 flex items-start gap-2.5 text-xs text-neutral-400 leading-relaxed">
+              <Info className="w-4 h-4 text-[#F5C518] shrink-0 mt-0.5" />
+              <span>
+                Signed up with Google or Facebook? You can sign back in
+                directly on the login page without a password.
               </span>
             </div>
-            <p className="text-neutral-200 text-sm leading-relaxed font-normal">
-              Don't worry! It happens to the best cinephiles. Once you reset your password, you'll gain instant access back to your saved movies, custom wishlists, and Gemini AI insights.
-            </p>
-          </div>
 
-          <h1 className="text-3xl lg:text-4xl font-black text-white leading-tight tracking-wide drop-shadow-lg mb-3">
-            Recover Your MoviezWiki Profile
-          </h1>
-          <p className="text-neutral-400 text-sm md:text-base leading-relaxed max-w-lg">
-            Follow the instructions sent to your email to securely establish a new password and return to your cinema exploration.
-          </p>
-        </div>
-
-        <div className="relative z-10 text-xs text-neutral-500 flex items-center justify-between pt-6 border-t border-neutral-800/80">
-          <span>© {new Date().getFullYear()} MoviezWiki. All rights reserved.</span>
-          <span className="text-neutral-400">Secure Firebase Authentication</span>
-        </div>
-      </div>
-
-      {/* Right Column - Form Side */}
-      <div className="w-full lg:w-[45%] flex flex-col justify-center items-center px-6 sm:px-12 md:px-20 py-12 bg-[#121212] relative overflow-y-auto">
-        <div className="w-full max-w-md space-y-7 my-auto">
-          {/* Mobile Header */}
-          <div className="lg:hidden text-center mb-6">
-            <Link href="/" className="inline-flex items-center gap-2 text-3xl font-black text-[#F5C518] tracking-wider">
-              <span>🎬</span> MoviezWiki
-            </Link>
-          </div>
-
-          <div className="space-y-2 text-left">
-            <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">Reset Password</h2>
-            <p className="text-sm text-neutral-400">
-              Enter your account's email address and we will send you a secure password reset link.
-            </p>
-          </div>
-
-          {error && (
-            <div className="bg-red-500/10 border border-red-500/50 text-red-400 text-sm p-4 rounded-xl flex items-start gap-3 shadow-lg animate-shake">
-              <svg className="w-5 h-5 text-red-500 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <span>{error}</span>
-            </div>
-          )}
-
-          {message && (
-            <div className="bg-green-500/10 border border-green-500/50 text-green-400 text-sm p-4 rounded-xl flex items-start gap-3 shadow-lg">
-              <svg className="w-5 h-5 text-green-400 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <span>{message}</span>
-            </div>
-          )}
-
-          <form onSubmit={handleResetPassword} className="space-y-5">
-            <div>
-              <label className="block text-xs font-bold text-neutral-300 uppercase tracking-wider mb-2">
-                Email Address
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-neutral-500">
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207" />
-                  </svg>
-                </div>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-[#1a1a1a] border border-neutral-800 text-white rounded-xl pl-12 pr-4 py-3.5 text-sm focus:outline-none focus:border-[#F5C518] focus:ring-1 focus:ring-[#F5C518] transition-all shadow-inner"
-                  placeholder="name@example.com"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-gradient-to-r from-[#F5C518] to-amber-500 hover:from-amber-400 hover:to-amber-500 text-black font-black py-3.5 px-4 rounded-xl shadow-[0_4px_20px_rgba(245,197,24,0.25)] hover:shadow-[0_6px_25px_rgba(245,197,24,0.4)] transition-all duration-300 transform hover:-translate-y-0.5 mt-4 disabled:opacity-50 disabled:pointer-events-none flex items-center justify-center gap-2.5"
-            >
-              {loading ? (
-                <>
-                  <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin"></div>
-                  <span>Sending Link...</span>
-                </>
-              ) : (
-                <span>Send Reset Link ➔</span>
-              )}
-            </button>
-          </form>
-
-          <div className="pt-6 border-t border-neutral-800/80 text-center space-y-3">
-            <p className="text-neutral-400 text-sm">
-              Remember your password?{" "}
-              <Link href="/login" className="text-[#F5C518] hover:text-amber-400 hover:underline font-bold transition-colors ml-1">
-                Log In
+            <div className="flex items-center justify-between text-xs pt-6 mt-6 border-t border-white/[0.07]">
+              <Link
+                href="/login"
+                className="inline-flex items-center gap-1.5 font-bold text-[#F5C518] hover:text-amber-300 hover:underline transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to Sign In</span>
               </Link>
-            </p>
-          </div>
 
-          <div className="text-center pt-2">
-            <Link href="/" className="text-xs text-neutral-500 hover:text-neutral-300 transition-colors">
-              ← Return to Home Page
-            </Link>
-          </div>
-        </div>
-      </div>
-    </div>
+              <Link
+                href="/register"
+                className="font-semibold text-neutral-400 hover:text-white transition-colors"
+              >
+                Create account
+              </Link>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </AuthShell>
   );
 }

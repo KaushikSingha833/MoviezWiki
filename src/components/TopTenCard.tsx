@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, memo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { getMovieTrailer } from "@/actions/movieActions";
 import { getAISummary } from "@/actions/aiActions";
@@ -12,7 +12,7 @@ import InfoModal from "@/components/InfoModal";
 import { Info, Play, Sparkles, Video } from "lucide-react";
 import MWPosterImage from "@/components/MWPosterImage";
 
-export default function TopTenCard({ item, index }: { item: any, index: number }) {
+function TopTenCard({ item, index }: { item: any, index: number }) {
   const genres = getGenreNames(item.genre_ids);
   const [trailerKey, setTrailerKey] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
@@ -134,16 +134,16 @@ export default function TopTenCard({ item, index }: { item: any, index: number }
           onMouseLeave={handleMouseLeave}
         >
           {/* BASE CARD (Always visible underneath) */}
-          <div className="absolute inset-0 rounded-2xl bg-neutral-900 overflow-hidden shadow-xl border border-white/10 hover:border-[#F5C518]/70 hover:shadow-[0_12px_32px_rgba(245,197,24,0.2)] transition-all duration-300 group">
+          <div className="absolute inset-0 rounded-2xl bg-neutral-900 overflow-hidden shadow-xl border border-white/10 hover:border-[#F5C518]/70 hover:shadow-[0_12px_32px_rgba(245,197,24,0.2)] transition-[border-color,box-shadow] duration-200 group">
             <MWPosterImage 
               src={item.poster_path ? `${POSTER_BASE_URL}${item.poster_path}` : null} 
               alt={item.title || item.name}
               title={item.title || item.name}
-              className="group-hover:scale-105 transition-transform duration-500 ease-out"
+              className="group-hover:scale-105 transition-transform duration-300 ease-out"
             />
 
             {/* Top-Left Rating Pill */}
-            <div className="absolute top-2.5 left-2.5 z-20 flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-[10px] font-bold text-amber-300 shadow-md pointer-events-none">
+            <div className="absolute top-2.5 left-2.5 z-20 flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/80 border border-white/15 text-[10px] font-bold text-amber-300 shadow-md pointer-events-none">
               <span className="text-[#F5C518]">★</span>
               <span>{item.vote_average ? item.vote_average.toFixed(1) : "8.0"}</span>
             </div>
@@ -158,7 +158,7 @@ export default function TopTenCard({ item, index }: { item: any, index: number }
                   e.stopPropagation();
                   toggleWishlist(item);
                 }}
-                className="bg-black/50 backdrop-blur-md p-2 rounded-full hover:bg-white hover:text-black transition-all shadow-lg border border-white/20 hover:scale-110 active:scale-95"
+                className="bg-black/75 p-2 rounded-full hover:bg-white hover:text-black transition-colors shadow-lg border border-white/20 hover:scale-110 active:scale-95"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" className={`h-4 w-4 md:w-5 md:h-5 transition-colors ${isInWishlist ? 'text-red-500 hover:text-red-600' : 'text-white hover:text-black'}`} viewBox="0 0 20 20" fill="currentColor">
                   <path fillRule="evenodd" d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z" clipRule="evenodd" />
@@ -170,7 +170,7 @@ export default function TopTenCard({ item, index }: { item: any, index: number }
                   e.stopPropagation();
                   setShowInfoModal(true);
                 }}
-                className="bg-black/50 backdrop-blur-md p-2 rounded-full hover:bg-white hover:text-black transition-all flex items-center justify-center text-white shadow-lg border border-white/20 hover:scale-110 active:scale-95"
+                className="bg-black/75 p-2 rounded-full hover:bg-white hover:text-black transition-colors flex items-center justify-center text-white shadow-lg border border-white/20 hover:scale-110 active:scale-95"
               >
                 <Info className="w-4 h-4 md:w-5 md:h-5" />
               </button>
@@ -181,7 +181,7 @@ export default function TopTenCard({ item, index }: { item: any, index: number }
                   handlePlayTrailer(e);
                 }}
                 disabled={isLoading}
-                className="bg-black/50 backdrop-blur-md p-2 rounded-full hover:bg-[#F5C518] hover:text-black transition-all flex items-center justify-center text-white shadow-lg border border-white/20 disabled:opacity-50 hover:scale-110 active:scale-95"
+                className="bg-black/75 p-2 rounded-full hover:bg-[#F5C518] hover:text-black transition-colors flex items-center justify-center text-white shadow-lg border border-white/20 disabled:opacity-50 hover:scale-110 active:scale-95"
               >
                 {isLoading ? (
                   <div className="w-4 h-4 md:w-5 md:h-5 border-2 border-current border-t-transparent rounded-full animate-spin" />
@@ -374,3 +374,5 @@ export default function TopTenCard({ item, index }: { item: any, index: number }
     </>
   );
 }
+
+export default memo(TopTenCard);

@@ -38,11 +38,20 @@ export default function RootLayout({
         <PWARegistration />
         {/* Native Android Capacitor App Shell Handler */}
         <NativeAppHandler />
-        {/* Global Ambient Aurora Background (GPU accelerated without expensive mix-blend re-rasterization) */}
-        <div className="fixed inset-0 z-[-1] pointer-events-none overflow-hidden gpu-accelerated">
-          <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-indigo-600/[0.07] rounded-full blur-[80px]" />
-          <div className="absolute top-[20%] right-[-10%] w-[40%] h-[60%] bg-purple-600/[0.07] rounded-full blur-[80px]" />
-          <div className="absolute bottom-[-20%] left-[20%] w-[60%] h-[50%] bg-blue-600/[0.07] rounded-full blur-[80px]" />
+        {/* Global Ambient Aurora Background (Zero-blur CSS radial gradients for 120fps scroll) */}
+        <div className="fixed inset-0 z-[-1] pointer-events-none overflow-hidden" aria-hidden="true">
+          <div
+            className="absolute top-[-20%] left-[-10%] w-[55%] h-[55%]"
+            style={{ background: "radial-gradient(circle, rgba(79,70,229,0.11) 0%, transparent 65%)" }}
+          />
+          <div
+            className="absolute top-[15%] right-[-10%] w-[45%] h-[60%]"
+            style={{ background: "radial-gradient(circle, rgba(147,51,234,0.1) 0%, transparent 65%)" }}
+          />
+          <div
+            className="absolute bottom-[-20%] left-[20%] w-[60%] h-[55%]"
+            style={{ background: "radial-gradient(circle, rgba(37,99,235,0.1) 0%, transparent 65%)" }}
+          />
         </div>
         
         <SettingsProvider>

@@ -2,8 +2,16 @@
 
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { AlertCircle, ShieldCheck, RefreshCw, ArrowRight } from "lucide-react";
+import {
+  AlertCircle,
+  ShieldCheck,
+  RefreshCw,
+  ArrowRight,
+  CheckCircle2,
+  Circle,
+} from "lucide-react";
 import CodeSlots, { CodeSlotsStatus } from "@/components/CodeSlots";
+import { evaluatePasswordStrength } from "@/components/auth/authClientHelpers";
 
 export function AuthErrorBanner({ error }: { error: string }) {
   if (!error) return null;
@@ -105,6 +113,7 @@ interface OtpVerificationViewProps {
   otpStatus: CodeSlotsStatus;
   otpLoading: boolean;
   cancelLabel: string;
+  submitLabel?: string;
   cancelDanger?: boolean;
   onChangeOtp: (code: string) => void;
   onVerifyOtp: (code: string) => Promise<boolean>;
@@ -120,6 +129,7 @@ export function OtpVerificationView({
   otpStatus,
   otpLoading,
   cancelLabel,
+  submitLabel = "Verify Code",
   cancelDanger = false,
   onChangeOtp,
   onVerifyOtp,
@@ -211,7 +221,7 @@ export function OtpVerificationView({
           <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
         ) : (
           <>
-            <span>Verify Code</span>
+            <span>{submitLabel}</span>
             <ArrowRight className="w-4 h-4" />
           </>
         )}
@@ -247,6 +257,43 @@ export function OtpVerificationView({
         </button>
       </div>
     </motion.div>
+  );
+}
+
+export function PasswordStrengthMeter({ password }: { password: string }) {
+  const { rules, passedCount, barColor } = evaluatePasswordStrength(password);
+
+  return (
+    <div className="mt-3 p-3.5 rounded-2xl bg-black/40 border border-white/[0.07] space-y-3">
+      <div className="grid grid-cols-5 gap-1.5">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <div
+            key={i}
+            className={`h-1.5 rounded-full transition-all duration-300 ${
+              i < passedCount ? barColor : "bg-white/10"
+            }`}
+          />
+        ))}
+      </div>
+
+      <div className="grid grid-cols-2 gap-y-1.5 gap-x-2 text-[11px]">
+        {rules.map((rule) => (
+          <div
+            key={rule.label}
+            className={`flex items-center gap-1.5 transition-colors ${
+              rule.ok ? "text-emerald-400 font-semibold" : "text-neutral-500"
+            }`}
+          >
+            {rule.ok ? (
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+            ) : (
+              <Circle className="w-3.5 h-3.5 shrink-0" />
+            )}
+            <span>{rule.label}</span>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 

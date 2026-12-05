@@ -57,8 +57,8 @@ const SHOWCASE_SLIDES: ShowcaseSlide[] = [
 ];
 
 interface AuthShellProps {
-  mode: "login" | "register";
-  onModeChange: (nextMode: "login" | "register") => void;
+  mode: "login" | "register" | "recovery";
+  onModeChange?: (nextMode: "login" | "register") => void;
   title: string;
   subtitle: string;
   disableSwitch?: boolean;
@@ -197,12 +197,16 @@ export default function AuthShell({
                 <h1 className="text-3xl xl:text-4xl font-black text-white leading-[1.12] tracking-tight mb-3">
                   {mode === "login"
                     ? "Welcome Back to Your Personal Cinema Vault."
-                    : "Step Into the Next Generation of Film Discovery."}
+                    : mode === "register"
+                    ? "Step Into the Next Generation of Film Discovery."
+                    : "Recover Access to Your Personal Cinema Vault."}
                 </h1>
                 <p className="text-neutral-400 text-sm xl:text-base leading-relaxed">
                   {mode === "login"
                     ? "Pick up right where you left off—your watchlists, custom shelves, and personalized recommendations are synchronized."
-                    : "Create your account to unlock AI semantic search, global country charts, custom Letterboxd-style lists, and cloud sync."}
+                    : mode === "register"
+                    ? "Create your account to unlock AI semantic search, global country charts, custom Letterboxd-style lists, and cloud sync."
+                    : "Verify your email address to receive a secure reset link and return to your saved movies, custom lists, and watch history."}
                 </p>
               </motion.div>
             </AnimatePresence>
@@ -298,7 +302,7 @@ export default function AuthShell({
                       type="button"
                       role="tab"
                       aria-selected={isActive}
-                      onClick={() => onModeChange(tab)}
+                      onClick={() => onModeChange?.(tab)}
                       className={`relative py-2.5 rounded-xl text-xs font-black text-center transition-colors cursor-pointer z-10 ${
                         isActive
                           ? "text-black"
