@@ -59,18 +59,22 @@ const SearchBar = ({ isMobile = false }: { isMobile?: boolean }) => {
 
   // Fetch Auto-Suggestions (Hybrid: TMDB + Firebase)
   useEffect(() => {
+    let cancelled = false;
+
     const fetchSugg = async () => {
       const q = query.trim();
       if (q.length < 2) {
-        setSuggestions([]);
+        if (!cancelled) setSuggestions([]);
         return;
       }
       
       // Perform parallel fetch to both external TMDB API and Internal Firebase Nodes
       const [tmdbRes, firebaseRes] = await Promise.all([
-        getSearchSuggestions(q),
-        searchUsers(q)
+        getSearchSuggestions(q).catch(() => []),
+        searchUsers(q).catch(() => [])
       ]);
+
+      if (cancelled) return;
       
       // Map Firebase results to fit the dropdown schema
       const mappedUsers = firebaseRes.map(u => ({
@@ -86,7 +90,10 @@ const SearchBar = ({ isMobile = false }: { isMobile?: boolean }) => {
     };
     
     const timer = setTimeout(fetchSugg, 300);
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [query]);
 
   // Handle Form Submission for Advanced Search
@@ -154,19 +161,25 @@ const SearchBar = ({ isMobile = false }: { isMobile?: boolean }) => {
       
       {/* Search Auto-Suggestions Dropdown */}
       {showDropdown && suggestions.length > 0 && !showFilters && (
-        <div className="absolute top-full left-0 mt-2 w-full bg-[#121215] border border-neutral-700/50 rounded-xl shadow-[0_15px_50px_rgba(0,0,0,0.8)] overflow-hidden z-[100] flex flex-col">
+        <div className="absolute top-full left-0 mt-2 w-full bg-[#121215] border border-neutral-700/50 rounded-xl shadow-[0_15px_50px_rgba(0,0,0,0.8)] overflow-y-auto max-h-[70vh] z-[210] flex flex-col">
           {suggestions.map((s, i) => {
             const isSocial = s.media_type === 'social';
+            const isPerson = s.media_type === 'person';
             const title = s.title || s.name;
             const imgPath = s.poster_path || s.profile_path;
             
             // TMDB paths vs Firebase direct photo URL
             const imgUrl = isSocial ? imgPath : (imgPath ? `https://image.tmdb.org/t/p/w92${imgPath}` : null);
+            const targetHref = isSocial
+              ? `/u/${s.social_username}`
+              : isPerson || !s.id
+              ? `/search?q=${encodeURIComponent(title)}`
+              : `/movies/${s.id}${s.media_type === 'tv' ? '?type=tv' : ''}`;
             
             return (
               <Link 
                 key={i} 
-                href={isSocial ? `/u/${s.social_username}` : `/search?q=${encodeURIComponent(title)}`}
+                href={targetHref}
                 onClick={() => { setShowDropdown(false); setQuery(isSocial ? "" : title); }}
                 className={`flex items-center gap-4 p-3 transition-colors border-b last:border-0 ${isSocial ? 'bg-indigo-900/10 hover:bg-indigo-900/30 border-indigo-500/20' : 'hover:bg-neutral-800/80 border-neutral-800/50'}`}
               >
@@ -198,7 +211,7 @@ const SearchBar = ({ isMobile = false }: { isMobile?: boolean }) => {
 
       {/* Advanced Discovery Filters Popover */}
       {showFilters && (
-        <div className="absolute top-full right-0 lg:left-0 mt-3 w-[320px] sm:w-[400px] md:w-[480px] bg-[#121215]/95 backdrop-blur-2xl border border-white/10 rounded-3xl shadow-[0_30px_60px_rgba(0,0,0,0.9)] overflow-hidden z-[100] flex flex-col">
+        <div className="absolute top-full right-0 lg:left-0 mt-3 w-[320px] sm:w-[400px] md:w-[480px] bg-[#121215]/95 backdrop-blur-2xl border border-white/10 rounded-3xl shadow-[0_30px_60px_rgba(0,0,0,0.9)] overflow-hidden z-[210] flex flex-col">
            <div className="p-5 sm:p-7 border-b border-white/5">
              <div className="flex items-center gap-3 mb-2">
                <div className="p-2 bg-[#F5C518]/10 rounded-lg">
@@ -440,7 +453,7 @@ export default function Navbar() {
   );
 
   return (
-    <header className="sticky top-0 z-50 bg-[#050505]/92 backdrop-blur-md border-b border-white/5 shadow-2xl">
+    <header className="sticky top-0 z-[200] bg-[#050505]/92 backdrop-blur-md border-b border-white/5 shadow-2xl">
       <div className="flex items-center justify-between p-4 max-w-[1600px] mx-auto">
         <div className="flex items-center space-x-4 md:space-x-8">
           <Link href="/" className="text-xl md:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-yellow-200 drop-shadow-[0_0_10px_rgba(250,204,21,0.5)] tracking-tighter">MoviezWiki</Link>

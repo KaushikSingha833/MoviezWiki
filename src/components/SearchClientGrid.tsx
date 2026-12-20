@@ -31,11 +31,13 @@ export default function SearchClientGrid({
   results, 
   query, 
   initialGenres = [],
+  fetchError = false,
   searchParams = {}
 }: { 
   results: any[], 
   query: string, 
   initialGenres?: number[],
+  fetchError?: boolean,
   searchParams?: any
 }) {
   const [selectedFilters, setSelectedFilters] = useState<(number | string)[]>(initialGenres);
@@ -222,18 +224,29 @@ export default function SearchClientGrid({
           </motion.div>
           
           <h2 className="text-3xl md:text-5xl font-black text-white mb-4 relative z-10 tracking-tight">
-            Data Not Found
+            {fetchError ? "Connection Timed Out" : "Data Not Found"}
           </h2>
           <p className="text-neutral-400 text-lg mb-10 max-w-lg relative z-10">
-            The database returned zero exact matches for those specific genres or parameters. Try adjusting your filters.
+            {fetchError
+              ? "Could not reach TMDB right now. Your network or ISP may be temporarily blocking or slowing the request."
+              : "The database returned zero exact matches for those specific genres or parameters. Try adjusting your filters."}
           </p>
           
-          <button 
-            onClick={() => setSelectedFilters([])} 
-            className="group flex items-center gap-3 bg-white text-black font-black py-4 px-10 rounded-full hover:bg-neutral-200 hover:scale-105 transition-all shadow-[0_0_40px_rgba(255,255,255,0.1)] relative z-10"
-          >
-            Clear Active Filters
-          </button>
+          {fetchError ? (
+            <button
+              onClick={() => window.location.reload()}
+              className="group flex items-center gap-3 bg-[#F5C518] text-black font-black py-4 px-10 rounded-full hover:bg-yellow-400 hover:scale-105 transition-all shadow-[0_0_40px_rgba(245,197,24,0.2)] relative z-10 cursor-pointer"
+            >
+              Retry Search
+            </button>
+          ) : (
+            <button 
+              onClick={() => setSelectedFilters([])} 
+              className="group flex items-center gap-3 bg-white text-black font-black py-4 px-10 rounded-full hover:bg-neutral-200 hover:scale-105 transition-all shadow-[0_0_40px_rgba(255,255,255,0.1)] relative z-10"
+            >
+              Clear Active Filters
+            </button>
+          )}
         </motion.div>
       )}
     </div>

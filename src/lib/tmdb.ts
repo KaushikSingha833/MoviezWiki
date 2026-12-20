@@ -122,7 +122,8 @@ export async function fetchTMDB(endpoint: string, extraParams: string = '') {
     try {
       const res = await fetch(url, {
         next: { revalidate: 3600 },
-        headers: { 'Accept': 'application/json' }
+        headers: { 'Accept': 'application/json' },
+        signal: AbortSignal.timeout(4500),
       });
       
       if (!res.ok) {
@@ -130,9 +131,15 @@ export async function fetchTMDB(endpoint: string, extraParams: string = '') {
       }
       
       return await res.json();
-    } catch (error) {
+    } catch (error: unknown) {
+      const errObj = error as { name?: string; cause?: { code?: string } } | null;
+      const isTimeout =
+        errObj?.name === "TimeoutError" ||
+        errObj?.name === "AbortError" ||
+        errObj?.cause?.code === "UND_ERR_CONNECT_TIMEOUT";
+
       console.warn(`[TMDB] Fetch attempt ${attempt} failed for ${endpoint}:`, error);
-      if (attempt === 2) {
+      if (isTimeout || attempt === 2) {
         return { results: [], error: "fetch_failed" };
       }
       await new Promise(r => setTimeout(r, 200));

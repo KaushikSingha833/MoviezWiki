@@ -16,6 +16,7 @@ export default async function SearchPage({
   const isAi = resolvedParams.ai === 'true';
   
   let results: any[] = [];
+  let fetchError = false;
   try {
     let data;
     if (isAi && q) {
@@ -29,6 +30,10 @@ export default async function SearchPage({
       data = await searchTMDB(q);
     } else if (genres || region) {
       data = await discoverTMDBAdvanced(genres, region);
+    }
+
+    if (data && data.error === "fetch_failed") {
+      fetchError = true;
     }
     
     if (data && Array.isArray(data.results)) {
@@ -94,6 +99,7 @@ export default async function SearchPage({
           results={results} 
           query={q || "Advanced Search"} 
           initialGenres={initialGenres} 
+          fetchError={fetchError}
           searchParams={{
             q,
             genres,

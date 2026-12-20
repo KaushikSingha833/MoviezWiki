@@ -6,24 +6,44 @@ import MWPosterImage from "@/components/MWPosterImage";
 
 export default async function MovieDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ type?: string }>;
 }) {
   const resolvedParams = await params;
+  const resolvedSearchParams = await searchParams;
   const id = resolvedParams.id;
+  const preferredType = resolvedSearchParams.type === "tv" ? "tv" : "movie";
 
   let movie: any = null;
   let error: string | null = null;
 
   try {
-    movie = await fetchTMDB(`/movie/${id}`);
-    if (!movie || movie.success === false || !movie.title) {
-      // Fallback: try fetching as a TV show if movie endpoint did not find it
-      const tv = await fetchTMDB(`/tv/${id}`);
-      if (tv && tv.name) {
-        movie = tv;
-      } else {
-        error = "Media title not found.";
+    if (preferredType === "tv") {
+      movie = await fetchTMDB(`/tv/${id}`);
+      if (!movie || movie.success === false || !movie.name) {
+        const fallbackMovie = await fetchTMDB(`/movie/${id}`);
+        if (fallbackMovie && fallbackMovie.title) {
+          movie = fallbackMovie;
+        } else {
+          error = movie?.error === "fetch_failed" || fallbackMovie?.error === "fetch_failed"
+            ? "Could not reach TMDB right now. Please check your connection and try again."
+            : "Media title not found.";
+        }
+      }
+    } else {
+      movie = await fetchTMDB(`/movie/${id}`);
+      if (!movie || movie.success === false || !movie.title) {
+        // Fallback: try fetching as a TV show if movie endpoint did not find it
+        const tv = await fetchTMDB(`/tv/${id}`);
+        if (tv && tv.name) {
+          movie = tv;
+        } else {
+          error = movie?.error === "fetch_failed" || tv?.error === "fetch_failed"
+            ? "Could not reach TMDB right now. Please check your connection and try again."
+            : "Media title not found.";
+        }
       }
     }
   } catch (err: any) {

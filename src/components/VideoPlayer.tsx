@@ -13,11 +13,14 @@ type ServerOption = {
 
 const servers: ServerOption[] = [
   {
-    name: "Server 1 (Vidsrc.cc)",
-    tag: "Multi-Audio",
+    name: "Server 1 (OllyEmbed)",
+    tag: "Hindi Dub",
     badgeColor: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
-    description: "Alternative player. Often includes Hindi & multi-lingual dubbed tracks.",
-    url: (id, type) => `https://vidsrc.cc/v2/embed/${type}/${id}`,
+    description: "Dedicated Hindi & dual-audio mirror with multi-server fallback.",
+    url: (id, type) =>
+      type === "movie"
+        ? `https://ollyembed.pages.dev/movie/${id}?server=hindi`
+        : `https://ollyembed.pages.dev/tv/${id}/1/1?server=hindi`,
   },
   {
     name: "Server 2 (AutoEmbed)",
@@ -176,7 +179,7 @@ export default function VideoPlayer({
           <div className="mt-4 pt-3 border-t border-white/5 flex items-center gap-2 text-xs text-neutral-400">
             <Globe className="w-4 h-4 text-[#F5C518] shrink-0" />
             <p>
-              <strong className="text-white">Multi-Language Tip:</strong> For Hindi, Tamil, Telugu, Spanish or French dubs, select <strong>Server 1</strong> or <strong>Server 2</strong>. Once playing, tap the gear icon ⚙️ inside the player to switch audio tracks.
+              <strong className="text-white">Multi-Language Tip:</strong> For Hindi &amp; dual-audio dubs, start with <strong>Server 1</strong> (OllyEmbed). If Hindi isn&apos;t available for a title, switch to another server or tap the player&apos;s settings icon inside the embed to pick a different track.
             </p>
           </div>
         </div>
