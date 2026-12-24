@@ -3,6 +3,7 @@ import { fetchTMDB } from "@/lib/tmdb";
 import { ShieldAlert, ArrowLeft } from "lucide-react";
 import VideoPlayer from "@/components/VideoPlayer";
 import WatchTracker from "@/components/WatchTracker";
+import DownloadButton from "@/components/download/DownloadButton";
 
 export default async function WatchTvPage({
   params,
@@ -64,6 +65,24 @@ export default async function WatchTvPage({
       {/* Video Player Container */}
       <main className="flex-1 flex flex-col items-center justify-center w-full max-w-[1600px] mx-auto px-4 md:px-12 pb-12 z-10">
         <VideoPlayer tmdbId={id} type="tv" />
+
+        {/* Multi-Language TV Episode Download Center Bar */}
+        <div className="mt-6 w-full max-w-4xl">
+          <DownloadButton
+            variant="bar"
+            media={{
+              tmdbId: id,
+              type: "tv",
+              title,
+              posterPath: show?.poster_path ?? null,
+              backdropPath: show?.backdrop_path ?? null,
+              releaseYear: show?.first_air_date ? String(show.first_air_date).slice(0, 4) : null,
+              originalLanguage: show?.original_language ?? null,
+              initialSeason: 1,
+              initialEpisode: 1,
+            }}
+          />
+        </div>
 
         {/* Ad-Blocker Disclaimer */}
         <div className="mt-6 sm:mt-8 w-full max-w-4xl bg-neutral-900/60 border border-neutral-800/80 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row items-start gap-4 text-xs sm:text-sm text-neutral-400 backdrop-blur-sm">

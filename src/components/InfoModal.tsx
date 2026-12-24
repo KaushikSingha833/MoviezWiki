@@ -11,6 +11,7 @@ import AISummaryModal from "./AISummaryModal";
 import MovieCard from "./MovieCard";
 import { getSimilarMedia } from "@/actions/movieActions";
 import ActorModal from "./ActorModal";
+import DownloadButton from "./download/DownloadButton";
 import { useWishlist } from "@/context/WishlistContext";
 import { useTaste } from "@/context/TasteContext";
 import { addCommunityComment, getCommunityComments, deleteCommunityComment, CommunityComment } from "@/lib/comments";
@@ -91,6 +92,7 @@ export default function InfoModal({ movie, onClose }: { movie: any, onClose: () 
 
   // List Management State
   const [showListDropdown, setShowListDropdown] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
   const isHearted = isInWishlist(movie.id);
 
   // Dynamic Theming State
@@ -204,7 +206,13 @@ export default function InfoModal({ movie, onClose }: { movie: any, onClose: () 
 
     const loadSimilar = async () => {
       setIsLoadingSimilar(true);
-      const similar = await getSimilarMedia(movie.id, isTV ? "tv" : "movie", 1);
+      const similar = await getSimilarMedia(
+        movie.id,
+        isTV ? "tv" : "movie",
+        1,
+        movie.original_language,
+        movie.genre_ids
+      );
       setSimilarMedia(similar);
       setHasMoreSimilar(similar.length > 0);
       setSimilarPage(1);
@@ -260,7 +268,13 @@ export default function InfoModal({ movie, onClose }: { movie: any, onClose: () 
     if (!hasMoreSimilar || isLoadingMoreSimilar) return;
     setIsLoadingMoreSimilar(true);
     const nextPage = similarPage + 1;
-    const more = await getSimilarMedia(movie.id, isTV ? "tv" : "movie", nextPage);
+    const more = await getSimilarMedia(
+      movie.id,
+      isTV ? "tv" : "movie",
+      nextPage,
+      movie.original_language,
+      movie.genre_ids
+    );
     
     setSimilarMedia(prev => {
       const existingIds = new Set(prev.map(item => item.id));
@@ -353,7 +367,7 @@ export default function InfoModal({ movie, onClose }: { movie: any, onClose: () 
   };
 
   const handleShare = async () => {
-    const url = `${window.location.origin}/movies/${movie.id}`;
+    const url = `${window.location.origin}/movies/${movie.id}${isTV ? "?type=tv" : ""}`;
     if (navigator.share) {
       try {
         await navigator.share({
@@ -364,8 +378,9 @@ export default function InfoModal({ movie, onClose }: { movie: any, onClose: () 
         console.log("Error sharing", err);
       }
     } else {
-      navigator.clipboard.writeText(url);
-      alert("Link copied to clipboard!");
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
     }
   };
 
@@ -379,213 +394,319 @@ export default function InfoModal({ movie, onClose }: { movie: any, onClose: () 
 
   return createPortal(
     <>
-      <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 md:p-10 px-0 sm:px-4">
-        {/* Backdrop */}
-        <div 
-          className="absolute inset-0 bg-black/90 backdrop-blur-sm transition-opacity duration-300"
-          onClick={handleBackdropClick} 
-        />
-        
-        {/* Modal Container */}
-        <div 
-          className="relative w-full max-w-5xl max-h-[90vh] rounded-2xl overflow-y-auto shadow-2xl border border-neutral-800 animate-in fade-in zoom-in-95 duration-300 scrollbar-hide transition-all duration-1000"
-          style={{ 
-            backgroundColor: dominantColor ? `color-mix(in srgb, ${dominantColor} 12%, #141414)` : '#141414',
-            boxShadow: dominantColor ? `0 0 80px -20px ${dominantColor}` : undefined 
+      <div
+        className="fixed inset-0 z-[9999] overflow-y-auto overscroll-contain bg-black/85 backdrop-blur-md"
+        onClick={handleBackdropClick}
+      >
+        {/* Fixed Close Button (always reachable while scrolling) */}
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            handleManualClose();
           }}
+          aria-label="Close modal"
+          data-modal-close
+          className="fixed top-4 right-4 md:top-6 md:right-6 z-[10010] bg-black/75 hover:bg-white text-white hover:text-black p-2.5 rounded-full transition-colors backdrop-blur-md border border-white/20 shadow-2xl cursor-pointer"
         >
-          
-          <button 
-            onClick={handleManualClose}
-            className="absolute top-4 right-4 z-[110] bg-black/60 hover:bg-white text-white hover:text-black p-2 rounded-full transition-colors backdrop-blur-md border border-neutral-600"
+          <X className="w-5 h-5" />
+        </button>
+
+        {/* Scrollable Centering Wrapper */}
+        <div className="min-h-full flex items-start sm:items-center justify-center p-0 sm:p-6 md:p-10">
+          {/* Modal Container */}
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-5xl sm:rounded-3xl overflow-hidden border-y sm:border border-white/10"
+            style={{
+              backgroundColor: dominantColor ? `color-mix(in srgb, ${dominantColor} 14%, #0b0b10)` : '#0b0b10',
+              boxShadow: dominantColor
+                ? `0 30px 100px rgba(0,0,0,0.9), 0 0 90px -25px ${dominantColor}`
+                : '0 30px 100px rgba(0,0,0,0.9)'
+            }}
           >
-            <X className="w-5 h-5" />
-          </button>
-
-          {/* Hero Section */}
-          <div className="relative w-full h-auto min-h-[50vh] md:min-h-[60vh] flex flex-col justify-end">
-            <img 
-              src={`${IMAGE_BASE_URL}${movie.backdrop_path || movie.poster_path}`} 
-              className="absolute inset-0 w-full h-full object-cover"
-              alt={title}
-            />
-            {/* Dynamic Seamless Fade Gradients */}
-            <div 
-              className="absolute inset-0 transition-colors duration-1000" 
-              style={{ 
-                background: `linear-gradient(to top, ${dominantColor ? `color-mix(in srgb, ${dominantColor} 12%, #141414)` : '#141414'} 0%, ${dominantColor ? `color-mix(in srgb, ${dominantColor} 12%, #141414)` : '#141414'} 10%, transparent 80%)` 
-              }}
-            />
-            <div 
-              className="absolute inset-0 transition-colors duration-1000"
+            {/* Subtle Top Accent Edge */}
+            <div
+              className="h-[2px] w-full pointer-events-none"
               style={{
-                background: `linear-gradient(to right, ${dominantColor ? `color-mix(in srgb, ${dominantColor} 12%, #141414)` : '#141414'} 0%, transparent 50%)`
+                background: dominantColor
+                  ? `linear-gradient(90deg, transparent, ${dominantColor}, #F5C518, transparent)`
+                  : 'linear-gradient(90deg, transparent, #F5C518, transparent)'
               }}
             />
-            
-            {/* Overlay Info */}
-            <div className="relative z-10 p-6 pt-24 md:p-12 w-full max-w-3xl">
-              <h1 className="text-4xl md:text-6xl font-black text-white mb-4 tracking-tight drop-shadow-2xl">{title}</h1>
-              
-              <div className="flex flex-wrap items-center gap-4 text-sm font-semibold mb-6">
-                
-                {/* IMDb Rating Badge */}
-                <span className="bg-[#F5C518] text-black px-2 py-0.5 rounded font-black tracking-tight text-xs flex items-center gap-1">
-                  IMDb {movie.vote_average ? movie.vote_average.toFixed(1) : "N/A"}
-                </span>
 
-                {/* Rotten Tomatoes Rating Badge (Mocked via TMDB) */}
-                <span className="flex items-center gap-1 text-rose-500 font-bold text-xs bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/20">
-                  🍅 {movie.vote_average ? (movie.vote_average * 10).toFixed(0) : "N/A"}%
-                </span>
-
-                <span className="text-neutral-300 flex items-center gap-1 border-l border-neutral-700 pl-4">
-                  <Calendar className="w-4 h-4" /> {movie.release_date ? movie.release_date.split('-')[0] : movie.first_air_date ? movie.first_air_date.split('-')[0] : "N/A"}
-                </span>
-                
-                {isTV && (
-                  <span className="border border-neutral-600 px-2 py-0.5 rounded text-neutral-300 text-xs tracking-wider flex items-center gap-1">
-                    <Tv className="w-3 h-3" /> SERIES
-                  </span>
-                )}
+            {/* Hero Section */}
+            <div className="relative z-30 w-full min-h-[420px] md:min-h-[470px] flex flex-col justify-end">
+              <div className="absolute inset-0 overflow-hidden pointer-events-none">
+                <img 
+                  src={`${IMAGE_BASE_URL}${movie.backdrop_path || movie.poster_path}`} 
+                  className="absolute inset-0 w-full h-full object-cover object-top scale-[1.01]"
+                  alt={title}
+                />
+                {/* Multi-layer Cinematic Vignettes */}
+                <div 
+                  className="absolute inset-0" 
+                  style={{ 
+                    background: `linear-gradient(to top, ${dominantColor ? `color-mix(in srgb, ${dominantColor} 14%, #0b0b10)` : '#0b0b10'} 0%, ${dominantColor ? `color-mix(in srgb, ${dominantColor} 10%, rgba(11,11,16,0.82))` : 'rgba(11,11,16,0.82)'} 32%, rgba(11,11,16,0.25) 75%, rgba(0,0,0,0.4) 100%)` 
+                  }}
+                />
+                <div 
+                  className="absolute inset-0"
+                  style={{
+                    background: `linear-gradient(to right, rgba(11,11,16,0.92) 0%, rgba(11,11,16,0.55) 45%, transparent 80%)`
+                  }}
+                />
               </div>
+            
+            {/* Hero Foreground: Poster + Editorial Title & Action Dock */}
+            <div className="relative z-10 px-5 sm:px-8 md:px-10 pt-20 pb-7 md:pb-9 flex flex-col md:flex-row md:items-end gap-6 md:gap-8">
+              {/* Floating Poster Card (Desktop) */}
+              {movie.poster_path && (
+                <div className="hidden md:block shrink-0 w-36 lg:w-44 aspect-[2/3] rounded-2xl overflow-hidden border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.75)] bg-neutral-900">
+                  <img
+                    src={`${THUMB_BASE_URL}${movie.poster_path}`}
+                    alt={title}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
 
-              {/* Action Buttons Container */}
-              <div className="flex flex-col gap-3 md:gap-4 mt-2">
-                
-                {/* Primary Actions Row */}
-                <div className="flex flex-wrap items-center gap-2 md:gap-3">
-                  <Link
-                    href={`/watch/${isTV ? 'tv' : 'movie'}/${movie.id}`}
-                    className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-[#F5C518] hover:bg-[#d4a810] text-black px-4 md:px-8 py-2.5 md:py-3 rounded-lg font-black transition-all hover:scale-105 shadow-[0_0_20px_rgba(245,197,24,0.3)] text-sm md:text-base whitespace-nowrap"
-                  >
-                    <Play className="w-4 h-4 md:w-5 md:h-5 fill-black" /> Watch Now
-                  </Link>
+              <div className="flex-1 min-w-0">
+                {/* Metadata Badges */}
+                <div className="flex flex-wrap items-center gap-2 mb-3">
+                  <span className="inline-flex items-center gap-1 bg-[#F5C518] text-black px-2.5 py-1 rounded-lg font-black tracking-tight text-[11px] shadow-md">
+                    <Star className="w-3 h-3 fill-black" />
+                    {movie.vote_average ? movie.vote_average.toFixed(1) : "N/A"}
+                  </span>
 
-                  <button 
-                    onClick={handlePlayMainTrailer}
-                    disabled={isLoadingAction}
-                    className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-neutral-800/80 hover:bg-white hover:text-black text-white px-4 md:px-6 py-2.5 md:py-3 rounded-lg font-bold transition-all hover:scale-105 shadow-xl text-sm md:text-base backdrop-blur-md border border-neutral-600 whitespace-nowrap"
-                  >
-                    {isLoadingAction ? '...' : 'Trailer'}
-                  </button>
+                  <span className="inline-flex items-center gap-1 text-emerald-300 font-bold text-[11px] bg-emerald-500/15 px-2.5 py-1 rounded-lg border border-emerald-500/25">
+                    {movie.vote_average ? `${(movie.vote_average * 10).toFixed(0)}% Score` : "Unrated"}
+                  </span>
+
+                  <span className="inline-flex items-center gap-1.5 text-neutral-200 font-semibold text-[11px] bg-black/50 backdrop-blur-sm border border-white/10 px-2.5 py-1 rounded-lg">
+                    <Calendar className="w-3 h-3 text-[#F5C518]" />
+                    {movie.release_date ? movie.release_date.split('-')[0] : movie.first_air_date ? movie.first_air_date.split('-')[0] : "TBA"}
+                  </span>
+
+                  {movie.original_language && (
+                    <span className="inline-flex items-center gap-1 text-neutral-200 font-bold text-[11px] bg-black/50 backdrop-blur-sm border border-white/10 px-2.5 py-1 rounded-lg uppercase tracking-wider">
+                      <Globe className="w-3 h-3 text-amber-300" />
+                      {movie.original_language}
+                    </span>
+                  )}
                   
-                  {/* Icon Group (Heart + List) so they don't break individually */}
-                  <div className="flex items-center gap-2 shrink-0">
-                    {/* Quick Heart Wishlist */}
-                    <button 
-                      onClick={() => toggleWishlist(movie)}
-                      className="p-2.5 md:p-3 bg-black/60 hover:bg-neutral-800 backdrop-blur-md rounded-lg border border-neutral-600 transition-all hover:scale-110 shadow-xl"
+                  {isTV && (
+                    <span className="inline-flex items-center gap-1 bg-indigo-500/20 border border-indigo-400/30 px-2.5 py-1 rounded-lg text-indigo-200 font-black text-[11px] tracking-wider">
+                      <Tv className="w-3 h-3" /> SERIES
+                    </span>
+                  )}
+                </div>
+
+                <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black text-white mb-5 tracking-tight leading-[1.06] drop-shadow-[0_6px_24px_rgba(0,0,0,0.8)]">
+                  {title}
+                </h1>
+
+                {/* Sleek Action Toolbar */}
+                <div className="flex flex-col gap-3">
+                  {/* Primary Row: Watch + Trailer + Compact Utility Icons */}
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <Link
+                      href={`/watch/${isTV ? 'tv' : 'movie'}/${movie.id}`}
+                      className="inline-flex items-center justify-center gap-2 bg-gradient-to-r from-[#F5C518] via-amber-400 to-yellow-500 hover:from-yellow-300 hover:to-amber-400 text-black px-6 md:px-7 py-3 rounded-xl font-black transition-all hover:scale-[1.03] active:scale-[0.98] shadow-[0_8px_28px_rgba(245,197,24,0.32)] text-sm whitespace-nowrap"
                     >
-                      <Heart className={`w-4 h-4 md:w-5 md:h-5 transition-colors ${isHearted ? 'fill-rose-500 text-rose-500' : 'text-white'}`} />
+                      <Play className="w-4 h-4 fill-black" /> Watch Now
+                    </Link>
+
+                    <button 
+                      onClick={handlePlayMainTrailer}
+                      disabled={isLoadingAction}
+                      className="inline-flex items-center justify-center gap-2 bg-white/10 hover:bg-white hover:text-black text-white px-5 py-3 rounded-xl font-bold transition-all hover:scale-[1.03] active:scale-[0.98] shadow-lg text-sm backdrop-blur-md border border-white/15 whitespace-nowrap cursor-pointer disabled:opacity-50"
+                    >
+                      <Play className="w-4 h-4" />
+                      {isLoadingAction ? 'Loading...' : 'Trailer'}
                     </button>
-                    
-                    {/* Custom List Dropdown */}
-                    <div className="relative">
+
+                    <DownloadButton
+                      variant="compact"
+                      className="py-3 px-4 rounded-xl text-sm"
+                      media={{
+                        tmdbId: String(movie.id),
+                        type: isTV ? "tv" : "movie",
+                        title,
+                        posterPath: movie.poster_path ?? null,
+                        backdropPath: movie.backdrop_path ?? null,
+                        releaseYear: (movie.release_date || movie.first_air_date)
+                          ? String(movie.release_date || movie.first_air_date).slice(0, 4)
+                          : null,
+                        originalLanguage: movie.original_language ?? null,
+                      }}
+                    />
+
+                    {/* Compact Icon Controls */}
+                    <div className="flex items-center gap-2">
                       <button 
-                        onClick={() => setShowListDropdown(!showListDropdown)}
-                        className={`p-2.5 md:p-3 bg-black/60 hover:bg-neutral-800 backdrop-blur-md rounded-lg border transition-all shadow-xl ${showListDropdown ? 'border-[#F5C518] scale-110' : 'border-neutral-600 hover:scale-110'}`}
+                        onClick={() => toggleWishlist(movie)}
+                        title={isHearted ? "Remove from Wishlist" : "Save to Wishlist"}
+                        aria-label={isHearted ? "Remove from Wishlist" : "Save to Wishlist"}
+                        className={`p-3 rounded-xl border transition-all hover:scale-105 active:scale-95 shadow-lg backdrop-blur-md cursor-pointer ${
+                          isHearted
+                            ? 'bg-rose-500/20 border-rose-500/50 text-rose-400'
+                            : 'bg-black/55 hover:bg-white/15 border-white/15 text-white'
+                        }`}
                       >
-                        <ListPlus className={`w-4 h-4 md:w-5 md:h-5 ${showListDropdown ? 'text-[#F5C518]' : 'text-white'}`} />
+                        <Heart className={`w-4 h-4 ${isHearted ? 'fill-rose-500 text-rose-500' : ''}`} />
                       </button>
                       
-                      {showListDropdown && (
-                        <div className="absolute top-full right-0 mt-2 w-48 bg-[#121215] border border-neutral-700 rounded-xl shadow-2xl z-[200] overflow-hidden">
-                          <div className="p-2 border-b border-neutral-800/80">
-                            <span className="text-[10px] font-bold tracking-widest text-[#F5C518] uppercase">Add to List</span>
+                      <div className="relative">
+                        <button 
+                          onClick={() => setShowListDropdown(!showListDropdown)}
+                          title="Add to Custom List"
+                          aria-label="Add to Custom List"
+                          className={`p-3 rounded-xl border transition-all hover:scale-105 active:scale-95 shadow-lg backdrop-blur-md cursor-pointer ${
+                            showListDropdown
+                              ? 'bg-[#F5C518]/20 border-[#F5C518] text-[#F5C518]'
+                              : 'bg-black/55 hover:bg-white/15 border-white/15 text-white'
+                          }`}
+                        >
+                          <ListPlus className="w-4 h-4" />
+                        </button>
+                        
+                        {showListDropdown && (
+                          <div className="absolute top-full left-0 sm:left-auto sm:right-0 mt-2 w-56 bg-[#121218] border border-white/15 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.95)] z-[250] overflow-hidden">
+                            <div className="px-3.5 py-2.5 border-b border-white/10">
+                              <span className="text-[10px] font-black tracking-widest text-[#F5C518] uppercase">Add to List</span>
+                            </div>
+                            <div className="max-h-48 overflow-y-auto">
+                              {user && customLists && customLists.length > 0 ? (
+                                customLists.map(list => {
+                                  const inList = list.items?.some((i:any) => i.id === movie.id);
+                                  return (
+                                    <button 
+                                      key={list.id} 
+                                      onClick={() => handleToggleCustomList(list.id, list.items || [])}
+                                      className="w-full text-left px-3.5 py-2.5 text-xs text-white hover:bg-white/10 flex items-center justify-between transition-colors cursor-pointer"
+                                    >
+                                      <span className="truncate pr-2 font-medium">{list.title}</span>
+                                      {inList && <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
+                                    </button>
+                                  );
+                                })
+                              ) : (
+                                <div className="px-3.5 py-3 text-xs text-neutral-500 italic">No lists created.</div>
+                              )}
+                            </div>
                           </div>
-                          <div className="max-h-48 overflow-y-auto">
-                            {user && customLists && customLists.length > 0 ? (
-                              customLists.map(list => {
-                                const inList = list.items?.some((i:any) => i.id === movie.id);
-                                return (
-                                  <button 
-                                    key={list.id} 
-                                    onClick={() => handleToggleCustomList(list.id, list.items || [])}
-                                    className="w-full text-left px-3 py-2.5 text-xs text-white hover:bg-neutral-800 flex items-center justify-between transition-colors"
-                                  >
-                                    <span className="truncate pr-2 font-medium">{list.title}</span>
-                                    {inList && <Check className="w-3 h-3 text-emerald-400 shrink-0" />}
-                                  </button>
-                                );
-                              })
-                            ) : (
-                              <div className="px-3 py-3 text-xs text-neutral-500 italic">No lists created.</div>
-                            )}
-                          </div>
-                        </div>
-                      )}
+                        )}
+                      </div>
+
+                      <button 
+                        onClick={handleShare}
+                        title={copiedLink ? "Link Copied!" : "Share Title"}
+                        aria-label={copiedLink ? "Link Copied!" : "Share Title"}
+                        className={`p-3 rounded-xl border transition-all hover:scale-105 active:scale-95 shadow-lg backdrop-blur-md cursor-pointer ${
+                          copiedLink
+                            ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300'
+                            : 'bg-black/55 hover:bg-white/15 border-white/15 text-white'
+                        }`}
+                      >
+                        {copiedLink ? <Check className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
+                      </button>
                     </div>
                   </div>
-                </div>
 
-                {/* Secondary Features Row */}
-                <div className="flex flex-row items-center gap-2 md:gap-3">
-                  <button 
-                    onClick={handleAISummary}
-                    className="flex-1 flex items-center justify-center gap-2 bg-neutral-800/80 hover:bg-neutral-700/80 backdrop-blur-md text-white px-2 sm:px-4 md:px-6 py-2.5 rounded-lg font-bold transition-all hover:scale-105 border border-neutral-600 shadow-xl text-xs md:text-sm whitespace-nowrap"
-                  >
-                    <Sparkles className="w-3 h-3 md:w-4 md:h-4 text-[#F5C518] shrink-0" /> <span className="truncate">Insight Summaries</span>
-                  </button>
-                  <button 
-                    onClick={handleShowReviews}
-                    className={`flex-1 flex items-center justify-center gap-2 px-2 sm:px-4 md:px-6 py-2.5 rounded-lg font-bold transition-all hover:scale-105 shadow-xl border text-xs md:text-sm whitespace-nowrap ${
-                      showReviews 
-                        ? "bg-[#F5C518] text-black border-[#F5C518]" 
-                        : "bg-black/60 hover:bg-neutral-800/80 backdrop-blur-md text-white border-neutral-600"
-                    }`}
-                  >
-                    <MessageCircle className={`w-3 h-3 md:w-4 md:h-4 shrink-0 ${showReviews ? "text-black" : "text-[#F5C518]"}`} /> <span className="truncate">Audience Reviews</span>
-                  </button>
+                  {/* Secondary Feature Row: Sleek Side-by-Side Pills */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button 
+                      onClick={handleAISummary}
+                      className="inline-flex items-center gap-2 bg-white/[0.06] hover:bg-white/[0.12] text-neutral-100 px-4 py-2 rounded-xl font-bold transition-colors border border-white/12 text-xs cursor-pointer backdrop-blur-sm"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-[#F5C518]" />
+                      <span>AI Insight Summaries</span>
+                    </button>
+
+                    <button 
+                      onClick={handleShowReviews}
+                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl font-bold transition-colors border text-xs cursor-pointer backdrop-blur-sm ${
+                        showReviews 
+                          ? "bg-[#F5C518] text-black border-[#F5C518]" 
+                          : "bg-white/[0.06] hover:bg-white/[0.12] text-neutral-100 border-white/12"
+                      }`}
+                    >
+                      <MessageCircle className={`w-3.5 h-3.5 ${showReviews ? "text-black" : "text-[#F5C518]"}`} />
+                      <span>Audience Reviews</span>
+                    </button>
+
+                    {copiedLink && (
+                      <span className="text-[11px] font-bold text-emerald-400 animate-in fade-in duration-200 px-2">
+                        Link copied!
+                      </span>
+                    )}
+                  </div>
                 </div>
-                
-                {/* Share Button Row */}
-                <button 
-                  onClick={handleShare}
-                  className="w-full flex items-center justify-center gap-2 px-3 md:px-5 py-2.5 rounded-lg font-bold transition-all hover:scale-105 shadow-xl border bg-black/60 hover:bg-neutral-800/80 backdrop-blur-md text-white border-neutral-600 text-xs md:text-sm"
-                >
-                  <Share2 className="w-3 h-3 md:w-4 md:h-4 text-emerald-400 shrink-0" /> Share
-                </button>
               </div>
             </div>
           </div>
 
           {/* Bento Box Dashboard Details */}
-          <div className="p-4 md:p-8 grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
+          <div className="p-4 sm:p-6 md:px-10 md:py-6 grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-5">
             
             {/* Bento Tile 1: Synopsis */}
-            <div className="md:col-span-2 bg-neutral-900/40 backdrop-blur-xl border border-neutral-800 rounded-3xl p-6 shadow-2xl flex flex-col justify-center transition-all hover:bg-neutral-900/60 hover:border-neutral-700">
-              <h3 className="text-[#F5C518] text-xs font-black uppercase tracking-widest mb-3 flex items-center gap-2">
-                <Info className="w-4 h-4" /> Synopsis
-              </h3>
-              <p className="text-lg md:text-xl text-neutral-300 leading-relaxed font-light">
-                {movie.overview}
-              </p>
+            <div className="md:col-span-2 bg-white/[0.03] border border-white/[0.08] rounded-3xl p-6 shadow-xl flex flex-col justify-between gap-4 transition-colors hover:border-white/15">
+              <div>
+                <h3 className="text-[#F5C518] text-[11px] font-black uppercase tracking-[0.18em] mb-3 flex items-center gap-2">
+                  <Info className="w-3.5 h-3.5" /> Storyline
+                </h3>
+                <p className="text-base md:text-lg text-neutral-200 leading-relaxed font-normal">
+                  {movie.overview || "No synopsis is currently available for this title."}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3 pt-4 border-t border-white/[0.06]">
+                <div className="bg-black/30 border border-white/[0.06] rounded-2xl px-3.5 py-2.5">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-neutral-500">Language</span>
+                  <span className="text-xs sm:text-sm font-black text-white uppercase">
+                    {movie.original_language || "EN"}
+                  </span>
+                </div>
+                <div className="bg-black/30 border border-white/[0.06] rounded-2xl px-3.5 py-2.5">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-neutral-500">Votes</span>
+                  <span className="text-xs sm:text-sm font-black text-white">
+                    {movie.vote_count ? Number(movie.vote_count).toLocaleString() : "—"}
+                  </span>
+                </div>
+                <div className="bg-black/30 border border-white/[0.06] rounded-2xl px-3.5 py-2.5">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-neutral-500">Popularity</span>
+                  <span className="text-xs sm:text-sm font-black text-white">
+                    {movie.popularity ? Math.round(movie.popularity).toLocaleString() : "—"}
+                  </span>
+                </div>
+              </div>
             </div>
             
-            {/* Bento Tile 2: Stats & Providers */}
-            <div className="md:col-span-1 bg-neutral-900/40 backdrop-blur-xl border border-neutral-800 rounded-3xl p-6 shadow-2xl flex flex-col gap-6 transition-all hover:bg-neutral-900/60 hover:border-neutral-700">
+            {/* Bento Tile 2: Genres & Streaming Platforms */}
+            <div className="md:col-span-1 bg-white/[0.03] border border-white/[0.08] rounded-3xl p-6 shadow-xl flex flex-col justify-between gap-5 transition-colors hover:border-white/15">
               <div>
-                <span className="text-neutral-500 font-bold text-xs uppercase tracking-wider block mb-3">Genres</span>
+                <span className="text-neutral-400 font-black text-[11px] uppercase tracking-[0.16em] block mb-3">Genres</span>
                 <div className="flex flex-wrap gap-2">
-                  {genres.map((g, idx) => (
-                    <span key={idx} className="bg-neutral-800/80 text-white px-3 py-1.5 rounded-full text-xs font-bold border border-neutral-700 shadow-sm">
+                  {genres.length > 0 ? genres.map((g, idx) => (
+                    <span key={idx} className="bg-white/[0.07] text-neutral-100 px-3 py-1.5 rounded-xl text-xs font-bold border border-white/10">
                       {g}
                     </span>
-                  ))}
+                  )) : (
+                    <span className="text-xs text-neutral-500 italic">Uncategorized</span>
+                  )}
                 </div>
               </div>
               
-              <div>
-                <span className="text-neutral-500 font-bold text-xs uppercase tracking-wider block mb-3 flex items-center gap-2">
-                   <Tv className="w-4 h-4" /> Watch Now
+              <div className="pt-4 border-t border-white/[0.06]">
+                <span className="text-neutral-400 font-black text-[11px] uppercase tracking-[0.16em] mb-3 flex items-center gap-2">
+                   <Tv className="w-3.5 h-3.5 text-[#F5C518]" /> Where to Stream
                 </span>
                 {isLoadingProviders ? (
                   <div className="text-neutral-400 text-xs flex items-center gap-2">
-                    <div className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin"></div> Scanning platforms...
+                    <div className="w-3 h-3 border border-[#F5C518] border-t-transparent rounded-full animate-spin"></div> Scanning platforms...
                   </div>
                 ) : providersData && providersData.providers.length > 0 ? (
-                  <div className="flex flex-wrap gap-3">
+                  <div className="flex flex-wrap gap-2.5">
                     {providersData.providers.map((p: any) => {
                       const platformName = p.provider_name.toLowerCase().includes("hotstar") ? "Jio Hotstar" : p.provider_name;
                       return (
@@ -599,18 +720,19 @@ export default function InfoModal({ movie, onClose }: { movie: any, onClose: () 
                         <img 
                           src={`https://image.tmdb.org/t/p/w200${p.logo_path}`} 
                           alt={platformName}
-                          className="w-12 h-12 rounded-[14px] shadow-lg border-2 border-neutral-800 hover:scale-110 hover:border-emerald-400 transition-all duration-300 pointer-events-auto"
+                          className="w-11 h-11 rounded-xl shadow-lg border border-white/15 hover:scale-110 hover:border-[#F5C518] transition-transform duration-200"
                         />
-                        <div className="absolute -bottom-8 left-1/2 -translate-x-1/2 bg-black text-white text-[10px] font-bold tracking-wide whitespace-nowrap px-2 py-1 rounded shadow-lg border border-neutral-800 opacity-0 group-hover/provider:opacity-100 pointer-events-none z-[150] transition-opacity">
+                        <div className="absolute -bottom-8 left-1/2 -translate-x-1/2 bg-black text-white text-[10px] font-bold tracking-wide whitespace-nowrap px-2 py-1 rounded shadow-lg border border-white/10 opacity-0 group-hover/provider:opacity-100 pointer-events-none z-[150] transition-opacity">
                           Stream on {platformName}
                         </div>
                       </a>
                     )})}
                   </div>
                 ) : (
-                  <span className="inline-block bg-neutral-900 border border-neutral-800 text-neutral-400 text-xs px-3 py-1.5 rounded-full font-medium shadow-inner">
-                    Not Currently Streaming
-                  </span>
+                  <div className="rounded-xl bg-black/30 border border-white/[0.06] px-3.5 py-2.5 text-xs text-neutral-400 flex items-center gap-2">
+                    <Globe className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
+                    <span>Available via MoviezWiki player above</span>
+                  </div>
                 )}
               </div>
             </div>
@@ -713,7 +835,7 @@ export default function InfoModal({ movie, onClose }: { movie: any, onClose: () 
                         <div className="flex items-center gap-2">
                           <span className="text-amber-400 text-xs">💡</span>
                           <span>
-                            <strong className="text-white">To change voice:</strong> In the video player, click the <span className="text-[#F5C518] font-bold">⚙️ Settings icon</span> or select <span className="text-white font-semibold">Server 1 / Server 2</span>.
+                            <strong className="text-white">To change voice:</strong> In the video player, select <span className="text-[#F5C518] font-bold">Server 1 (OllyEmbed)</span> for Hindi/dual audio or use the embed&apos;s settings icon.
                           </span>
                         </div>
                         <span className="text-[10px] font-semibold text-neutral-500">
@@ -1060,9 +1182,14 @@ export default function InfoModal({ movie, onClose }: { movie: any, onClose: () 
           {/* Similar Media Section - Placed properly INSIDE the scroll view container */}
           <div className="p-6 md:p-12 relative z-20">
             <div className="absolute top-0 left-12 right-12 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
-            <div className="flex items-center gap-4 mb-6">
-              <h3 className="text-2xl font-black text-white">More Like This</h3>
-              <div className="h-px bg-neutral-800 flex-1" />
+            <div className="flex items-center gap-3 mb-6">
+              <h3 className="text-xl md:text-2xl font-black text-white">More Like This</h3>
+              {movie.original_language && movie.original_language !== "en" && (
+                <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#F5C518]/15 border border-[#F5C518]/30 text-[#F5C518]">
+                  {movie.original_language.toUpperCase()} Genre Picks
+                </span>
+              )}
+              <div className="h-px bg-white/10 flex-1" />
             </div>
 
             {isLoadingSimilar ? (
@@ -1098,12 +1225,13 @@ export default function InfoModal({ movie, onClose }: { movie: any, onClose: () 
             )}
           </div>
 
+          </div>
         </div>
       </div>
 
       {/* Embedded Main Trailer Modal */}
       {showMainTrailer && mainTrailerKey && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/95 p-4 md:p-12">
+        <div className="fixed inset-0 z-[10020] flex items-center justify-center bg-black/95 p-4 md:p-12">
           <div className="relative w-full max-w-5xl aspect-video bg-black rounded-xl overflow-hidden shadow-[0_0_50px_rgba(0,0,0,1)] border border-neutral-800">
             <button 
               onClick={() => setShowMainTrailer(false)} 
@@ -1139,7 +1267,7 @@ export default function InfoModal({ movie, onClose }: { movie: any, onClose: () 
 
       {/* Delete Confirmation Modal */}
       {commentToDelete && (
-        <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-[10030] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
           <div className="bg-[#1a1a1a] border border-neutral-800 rounded-2xl p-6 md:p-8 max-w-sm w-full text-center shadow-2xl animate-in zoom-in-95 duration-200">
             <Trash2 className="w-12 h-12 text-red-500 mx-auto mb-4 drop-shadow-[0_0_15px_rgba(220,38,38,0.5)]" />
             <h3 className="text-2xl font-black text-white mb-2 tracking-tight">Delete Review?</h3>

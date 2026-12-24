@@ -3,6 +3,7 @@ import { fetchTMDB } from "@/lib/tmdb";
 import { ShieldAlert, ArrowLeft } from "lucide-react";
 import VideoPlayer from "@/components/VideoPlayer";
 import WatchTracker from "@/components/WatchTracker";
+import DownloadButton from "@/components/download/DownloadButton";
 
 export default async function WatchMoviePage({
   params,
@@ -74,6 +75,22 @@ export default async function WatchMoviePage({
       {/* Video Player Container */}
       <main className="flex-1 flex flex-col items-center justify-center w-full max-w-[1600px] mx-auto px-4 md:px-12 pb-12 z-10">
         <VideoPlayer tmdbId={id} type="movie" />
+
+        {/* Multi-Language Download Center Bar */}
+        <div className="mt-6 w-full max-w-4xl">
+          <DownloadButton
+            variant="bar"
+            media={{
+              tmdbId: id,
+              type: "movie",
+              title,
+              posterPath: movie?.poster_path ?? null,
+              backdropPath: movie?.backdrop_path ?? null,
+              releaseYear: movie?.release_date ? String(movie.release_date).slice(0, 4) : null,
+              originalLanguage: movie?.original_language ?? null,
+            }}
+          />
+        </div>
 
         {/* Ad-Blocker Disclaimer */}
         <div className="mt-8 w-full max-w-4xl bg-gradient-to-r from-amber-500/10 via-neutral-950 to-black border border-amber-500/20 rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row items-start gap-4 text-xs sm:text-sm text-neutral-400 backdrop-blur-2xl shadow-xl">

@@ -113,25 +113,115 @@ export async function getMediaReviews(id: number | string, type: "movie" | "tv" 
   }
 }
 
-export async function getSimilarMedia(id: number | string, type: "movie" | "tv" = "movie", page: number = 1) {
+export async function getSimilarMedia(
+  id: number | string,
+  type: "movie" | "tv" = "movie",
+  page: number = 1,
+  originalLanguage?: string,
+  genreIds?: number[]
+) {
   try {
-    // 1. First attempt to fetch high-quality community recommendations
-    let data = await fetchTMDB(`/${type}/${id}/recommendations`, `&page=${page}`);
-    let results = data.results || [];
+    let lang = originalLanguage;
+    let genres = Array.isArray(genreIds) ? genreIds : [];
 
-    // 2. Fallback to basic keyword similarities if no recommendations exist
+    // Fetch media metadata if language wasn't provided by the caller
+    if (!lang) {
+      const details = await fetchTMDB(`/${type}/${id}`).catch(() => null);
+      if (details?.original_language) {
+        lang = details.original_language;
+      }
+      if (genres.length === 0 && Array.isArray(details?.genres)) {
+        genres = details.genres.map((g: { id: number }) => g.id).filter(Boolean);
+      }
+    }
+
+    const numericId = Number(id);
+    const isNonEnglish = Boolean(lang && lang !== "en");
+
+    const normalize = (items: any[] = []) =>
+      items
+        .filter((item: any) => item && item.id && Number(item.id) !== numericId)
+        .map((item: any) => ({
+          ...item,
+          media_type: item.media_type || type,
+        }));
+
+    if (isNonEnglish && lang) {
+      const strictGenreParam = genres.length > 0 ? `&with_genres=${genres.slice(0, 2).join(",")}` : "";
+      const broadGenreParam = genres.length > 0 ? `&with_genres=${genres.join("|")}` : "";
+      const genreSet = new Set(genres);
+
+      const sharesGenre = (item: any) =>
+        genreSet.size === 0 ||
+        (Array.isArray(item.genre_ids) && item.genre_ids.some((g: number) => genreSet.has(g)));
+
+      // Fetch both strict same-language + same-genre titles and TMDB recommendations in parallel
+      const [recData, strictLangData] = await Promise.all([
+        fetchTMDB(`/${type}/${id}/recommendations`, `&page=${page}`),
+        fetchTMDB(
+          `/discover/${type}`,
+          `&with_original_language=${lang}${strictGenreParam}&sort_by=popularity.desc&vote_count.gte=3&page=${page}`
+        ),
+      ]);
+
+      const sameLangGenreMatches = normalize(strictLangData?.results || []);
+
+      // If strict multi-genre match returned fewer than 10 titles, broaden to any matching genre in the same language
+      if (sameLangGenreMatches.length < 10 && broadGenreParam && broadGenreParam !== strictGenreParam) {
+        const broadLangData = await fetchTMDB(
+          `/discover/${type}`,
+          `&with_original_language=${lang}${broadGenreParam}&sort_by=popularity.desc&vote_count.gte=3&page=${page}`
+        );
+        const seenSame = new Set(sameLangGenreMatches.map((item: any) => item.id));
+        for (const item of normalize(broadLangData?.results || [])) {
+          if (!seenSame.has(item.id)) {
+            seenSame.add(item.id);
+            sameLangGenreMatches.push(item);
+          }
+        }
+      }
+
+      const recResults = normalize(recData?.results || []);
+      const recSameLangSameGenre = recResults.filter(
+        (item: any) => item.original_language === lang && sharesGenre(item)
+      );
+      const recSameLangOther = recResults.filter(
+        (item: any) => item.original_language === lang && !sharesGenre(item)
+      );
+      const recOtherLangSameGenre = recResults.filter(
+        (item: any) => item.original_language !== lang && sharesGenre(item)
+      );
+
+      // Rank: same-language + same-genre first, then remaining same-language recs, then genre-matched global recs
+      const seen = new Set<number>();
+      const merged: any[] = [];
+      for (const item of [
+        ...recSameLangSameGenre,
+        ...sameLangGenreMatches,
+        ...recSameLangOther,
+        ...recOtherLangSameGenre,
+      ]) {
+        if (!seen.has(item.id)) {
+          seen.add(item.id);
+          merged.push(item);
+        }
+      }
+
+      if (merged.length > 0) {
+        return merged;
+      }
+    }
+
+    // Standard flow (English titles or fallback)
+    let data = await fetchTMDB(`/${type}/${id}/recommendations`, `&page=${page}`);
+    let results = normalize(data?.results || []);
+
     if (results.length === 0) {
       data = await fetchTMDB(`/${type}/${id}/similar`, `&page=${page}`);
-      results = data.results || [];
+      results = normalize(data?.results || []);
     }
-    
-    // Inject the media_type into each item if missing
-    const processed = results.map((item: any) => ({
-      ...item,
-      media_type: type
-    }));
-    
-    return processed;
+
+    return results;
   } catch (error) {
     console.error(error);
     return [];
