@@ -99,6 +99,8 @@ export default function ActorModal({ personId, onClose }: { personId: number, on
         <div className="relative bg-[#141414] p-6 rounded-2xl border border-neutral-800 text-center z-10 shadow-2xl max-w-sm">
           <p className="text-neutral-300 text-sm mb-4">Actor profile details could not be loaded.</p>
           <button 
+            data-modal-close
+            aria-label="Close"
             onClick={(e) => {
               e.stopPropagation();
               onClose();
@@ -139,6 +141,8 @@ export default function ActorModal({ personId, onClose }: { personId: number, on
       <div className="relative w-full max-w-5xl max-h-[95vh] bg-[#141414] rounded-2xl overflow-y-auto shadow-2xl border border-neutral-700/50 animate-in fade-in zoom-in-95 duration-300 custom-scrollbar flex flex-col z-10">
         
         <button 
+          data-modal-close
+          aria-label="Close"
           onClick={(e) => {
             e.stopPropagation();
             onClose();

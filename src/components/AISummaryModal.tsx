@@ -55,6 +55,8 @@ export default function AISummaryModal({
                 AI Summary: <span className="text-[#F5C518] truncate max-w-[150px] sm:max-w-[300px]">{title}</span>
               </h3>
               <button 
+                data-modal-close
+                aria-label="Close"
                 onClick={onClose} 
                 className="text-neutral-400 hover:text-white transition-colors w-8 h-8 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/20 hover:scale-105 active:scale-95"
               >

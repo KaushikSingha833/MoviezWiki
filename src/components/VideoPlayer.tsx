@@ -1,12 +1,28 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Server, Settings2, Lightbulb, X, Zap, Globe, Info } from "lucide-react";
+import { Server, Settings2, Lightbulb, X, Zap, Globe, Info, ShieldCheck, ShieldOff } from "lucide-react";
+
+const SHIELD_STORAGE_KEY = "mw_popup_shield_v2";
+
+function readShieldPrefs(): Record<number, boolean> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(SHIELD_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
+    return parsed as Record<number, boolean>;
+  } catch {
+    return {};
+  }
+}
 
 type ServerOption = {
   name: string;
   tag: string;
   badgeColor: string;
+  defaultShield: boolean;
   url: (id: string, type: "movie" | "tv", season: number, episode: number) => string;
   description: string;
 };
@@ -16,7 +32,8 @@ const servers: ServerOption[] = [
     name: "Server 1 (OllyEmbed)",
     tag: "Hindi Dub",
     badgeColor: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
-    description: "Dedicated Hindi & dual-audio mirror with multi-server fallback.",
+    defaultShield: true,
+    description: "Dedicated Hindi & dual-audio mirror. Supports Pop-up Shield.",
     url: (id, type, season, episode) =>
       type === "movie"
         ? `https://ollyembed.pages.dev/movie/${id}?server=hindi`
@@ -26,7 +43,8 @@ const servers: ServerOption[] = [
     name: "Server 2 (AutoEmbed)",
     tag: "Dual Audio ⚙️",
     badgeColor: "bg-[#F5C518]/10 text-amber-300 border-[#F5C518]/30",
-    description: "Standard dual audio support. Look for the player settings gear icon.",
+    defaultShield: false,
+    description: "Standard dual audio support. Requires Pop-up Shield OFF.",
     url: (id, type, season, episode) =>
       type === "movie"
         ? `https://autoembed.co/movie/tmdb/${id}`
@@ -36,7 +54,8 @@ const servers: ServerOption[] = [
     name: "Server 3 (VidLink)",
     tag: "High Quality",
     badgeColor: "bg-blue-500/10 text-blue-400 border-blue-500/30",
-    description: "Crisp 1080p stream with customizable subtitle options.",
+    defaultShield: false,
+    description: "Crisp 1080p stream with subtitles. Requires Pop-up Shield OFF.",
     url: (id, type, season, episode) =>
       type === "movie"
         ? `https://vidlink.pro/movie/${id}`
@@ -46,7 +65,8 @@ const servers: ServerOption[] = [
     name: "Server 4 (VidSrc.me)",
     tag: "Ultra Fast",
     badgeColor: "bg-purple-500/10 text-purple-400 border-purple-500/30",
-    description: "Instant high-speed CDN buffer. Best for original language audio.",
+    defaultShield: false,
+    description: "Fast CDN buffer for original audio. Requires Pop-up Shield OFF.",
     url: (id, type, season, episode) =>
       type === "movie"
         ? `https://vidsrc.me/embed/movie?tmdb=${id}`
@@ -56,7 +76,8 @@ const servers: ServerOption[] = [
     name: "Server 5 (VidSrc.to)",
     tag: "Backup Mirror",
     badgeColor: "bg-rose-500/10 text-rose-400 border-rose-500/30",
-    description: "Reliable fallback mirror if other servers are under load.",
+    defaultShield: false,
+    description: "Reliable fallback mirror. Requires Pop-up Shield OFF.",
     url: (id, type, season, episode) =>
       type === "movie"
         ? `https://vidsrc.to/embed/movie/${id}`
@@ -78,13 +99,40 @@ export default function VideoPlayer({
   const [activeServer, setActiveServer] = useState<number>(0);
   const [isTheaterMode, setIsTheaterMode] = useState(false);
   const [showServerTip, setShowServerTip] = useState(true);
+  const [shieldPrefs, setShieldPrefs] = useState<Record<number, boolean>>({});
 
   useEffect(() => {
-    const timer = setTimeout(() => {
+    const hydrateTimer = setTimeout(() => {
+      setShieldPrefs(readShieldPrefs());
+    }, 0);
+    const tipTimer = setTimeout(() => {
       setShowServerTip(false);
     }, 7000);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(hydrateTimer);
+      clearTimeout(tipTimer);
+    };
   }, []);
+
+  // Smart per-server default: ON for OllyEmbed, OFF for mirrors that reject sandbox
+  const currentServer = servers[activeServer];
+  const isShieldEnabled = shieldPrefs[activeServer] ?? currentServer.defaultShield;
+
+  const setShieldForServer = (serverIdx: number, enabled: boolean) => {
+    setShieldPrefs((prev) => {
+      const next = { ...prev, [serverIdx]: enabled };
+      try {
+        window.localStorage.setItem(SHIELD_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota or private-mode errors
+      }
+      return next;
+    });
+  };
+
+  const togglePopupShield = () => {
+    setShieldForServer(activeServer, !isShieldEnabled);
+  };
 
   return (
     <>
@@ -99,8 +147,8 @@ export default function VideoPlayer({
       <div className={`w-full flex flex-col gap-6 transition-all duration-700 ${isTheaterMode ? 'fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[96vw] max-w-7xl z-[9010]' : 'relative'}`}>
         
         {/* Top Control Bar */}
-        <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-black/70 backdrop-blur-md text-[#F5C518] border border-white/15 shadow-md">
               <span
                 className="w-2 h-2 rounded-full animate-pulse"
@@ -121,21 +169,118 @@ export default function VideoPlayer({
             )}
           </div>
 
-          <button 
-            type="button"
-            onClick={() => setIsTheaterMode(!isTheaterMode)}
-            className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold transition-all border cursor-pointer select-none active:scale-95 ${
-              isTheaterMode 
-                ? 'bg-rose-500/15 text-rose-300 border-rose-500/40 hover:bg-rose-500 hover:text-white shadow-[0_0_20px_rgba(244,63,94,0.3)]' 
-                : 'bg-black/65 text-[#F5C518] border-[#F5C518]/35 hover:bg-[#F5C518] hover:text-black backdrop-blur-md shadow-md'
-            }`}
-          >
-            {isTheaterMode ? (
-              <><X className="w-4 h-4" /> Exit Theater Mode</>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={togglePopupShield}
+              aria-pressed={isShieldEnabled}
+              title={
+                isShieldEnabled
+                  ? "Pop-up Shield is ON (blocks ad pop-ups & redirects). Tap to disable if this server refuses to play."
+                  : "Pop-up Shield is OFF. Tap to block pop-ups & redirects via iframe sandbox."
+              }
+              className={`flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-bold transition-all border cursor-pointer select-none active:scale-95 ${
+                isShieldEnabled
+                  ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/25 shadow-[0_0_18px_rgba(16,185,129,0.2)]"
+                  : "bg-white/[0.06] text-neutral-400 border-white/15 hover:text-white hover:border-white/30"
+              }`}
+            >
+              {isShieldEnabled ? (
+                <>
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span>Pop-up Shield: ON</span>
+                </>
+              ) : (
+                <>
+                  <ShieldOff className="w-3.5 h-3.5 shrink-0" />
+                  <span>Pop-up Shield: OFF</span>
+                </>
+              )}
+            </button>
+
+            <button 
+              type="button"
+              onClick={() => setIsTheaterMode(!isTheaterMode)}
+              className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 rounded-full text-xs font-bold transition-all border cursor-pointer select-none active:scale-95 ${
+                isTheaterMode 
+                  ? 'bg-rose-500/15 text-rose-300 border-rose-500/40 hover:bg-rose-500 hover:text-white shadow-[0_0_20px_rgba(244,63,94,0.3)]' 
+                  : 'bg-black/65 text-[#F5C518] border-[#F5C518]/35 hover:bg-[#F5C518] hover:text-black backdrop-blur-md shadow-md'
+              }`}
+            >
+              {isTheaterMode ? (
+                <><X className="w-4 h-4" /> <span className="hidden sm:inline">Exit Theater Mode</span><span className="sm:hidden">Exit</span></>
+              ) : (
+                <><Lightbulb className="w-4 h-4" /> <span className="hidden sm:inline">Lights Out</span><span className="sm:hidden">Dim</span></>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Contextual Pop-up Shield Guidance & Quick Actions */}
+        <div
+          className={`rounded-2xl border px-3.5 sm:px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs backdrop-blur-md ${
+            isShieldEnabled && currentServer.defaultShield
+              ? "bg-emerald-500/[0.08] border-emerald-500/25 text-emerald-100"
+              : isShieldEnabled && !currentServer.defaultShield
+              ? "bg-amber-500/[0.12] border-amber-500/40 text-amber-100"
+              : "bg-white/[0.04] border-white/10 text-neutral-300"
+          }`}
+        >
+          <div className="flex items-start sm:items-center gap-2 min-w-0">
+            {isShieldEnabled ? (
+              <ShieldCheck
+                className={`w-4 h-4 shrink-0 mt-0.5 sm:mt-0 ${
+                  currentServer.defaultShield ? "text-emerald-400" : "text-amber-400"
+                }`}
+              />
             ) : (
-              <><Lightbulb className="w-4 h-4" /> Lights Out</>
+              <ShieldOff className="w-4 h-4 shrink-0 mt-0.5 sm:mt-0 text-neutral-400" />
             )}
-          </button>
+            <p className="leading-snug">
+              {isShieldEnabled && currentServer.defaultShield ? (
+                <>
+                  <strong className="text-emerald-300">Pop-up Shield is ON</strong> on{" "}
+                  <strong>Server 1 (OllyEmbed)</strong> — ad pop-ups &amp; redirects are blocked.
+                </>
+              ) : isShieldEnabled && !currentServer.defaultShield ? (
+                <>
+                  <strong className="text-amber-300">Sandbox Warning:</strong>{" "}
+                  <strong>Server {activeServer + 1}</strong> usually refuses sandboxed embeds. If it asks to disable sandbox, tap <strong>Turn Shield OFF</strong>.
+                </>
+              ) : (
+                <>
+                  <strong className="text-white">Pop-up Shield is OFF</strong> so{" "}
+                  <strong>Server {activeServer + 1}</strong> plays without sandbox errors. Use{" "}
+                  <strong>Server 1 (OllyEmbed)</strong> for built-in pop-up blocking.
+                </>
+              )}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {!isShieldEnabled && activeServer !== 0 && (
+              <button
+                type="button"
+                onClick={() => setActiveServer(0)}
+                className="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-bold text-[11px] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Use Server 1 (Shielded)
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={togglePopupShield}
+              className={`px-3 py-1.5 rounded-lg font-black text-[11px] transition-colors cursor-pointer whitespace-nowrap border ${
+                isShieldEnabled && !currentServer.defaultShield
+                  ? "bg-[#F5C518] hover:bg-yellow-400 text-black border-[#F5C518]"
+                  : isShieldEnabled
+                  ? "bg-black/40 hover:bg-white/10 text-neutral-200 border-white/15"
+                  : "bg-white/10 hover:bg-white/20 text-white border-white/15"
+              }`}
+            >
+              {isShieldEnabled ? "Turn Shield OFF" : "Try Shield ON"}
+            </button>
+          </div>
         </div>
 
         {/* Video Player Display with Dynamic Movie-Color Ambilight Glow */}
@@ -170,11 +315,16 @@ export default function VideoPlayer({
               }}
             />
             <iframe
-              key={`player-${tmdbId}-${type}-${season}-${episode}-${activeServer}`}
+              key={`player-${tmdbId}-${type}-${season}-${episode}-${activeServer}-${isShieldEnabled ? "shield-on" : "shield-off"}`}
               src={servers[activeServer].url(tmdbId, type, season, episode)}
               className="w-full h-full border-0 absolute inset-0"
               allowFullScreen
               referrerPolicy="origin"
+              sandbox={
+                isShieldEnabled
+                  ? "allow-scripts allow-same-origin allow-forms allow-presentation"
+                  : undefined
+              }
             ></iframe>
           </div>
         </div>
@@ -226,6 +376,22 @@ export default function VideoPlayer({
                   <span className={`text-[11px] line-clamp-2 leading-tight ${isActive ? "text-neutral-200" : "text-neutral-400"}`}>
                     {server.description}
                   </span>
+                  <div className="mt-2.5 pt-2 border-t border-white/[0.06] w-full flex items-center justify-between text-[9px] font-black uppercase tracking-wider">
+                    {server.defaultShield ? (
+                      <span className="inline-flex items-center gap-1 text-emerald-400">
+                        <ShieldCheck className="w-3 h-3" />
+                        Shield Supported
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-neutral-500">
+                        <ShieldOff className="w-3 h-3" />
+                        No Sandbox
+                      </span>
+                    )}
+                    {isActive && (
+                      <span className="text-[#F5C518]">Active</span>
+                    )}
+                  </div>
                 </button>
               );
             })}
@@ -235,7 +401,11 @@ export default function VideoPlayer({
           <div className="mt-4 pt-3 border-t border-white/[0.06] flex items-center gap-2 text-xs text-neutral-400">
             <Globe className="w-4 h-4 text-[#F5C518] shrink-0" />
             <p>
-              <strong className="text-white">Multi-Language Tip:</strong> For Hindi &amp; dual-audio dubs, start with <strong>Server 1</strong> (OllyEmbed). If Hindi isn&apos;t available for a title, switch to another server or tap the player&apos;s settings icon inside the embed to pick a different track.
+              <strong className="text-white">How Pop-up Shield Works:</strong>{" "}
+              Only <strong>Server 1 (OllyEmbed)</strong> currently allows sandboxed playback, so{" "}
+              <strong>Pop-up Shield starts ON</strong> for Server 1 and{" "}
+              <strong>automatically turns OFF</strong> for Servers 2–5 so they don&apos;t show sandbox errors. You can manually toggle{" "}
+              <strong>Pop-up Shield</strong> at the top of the player anytime for any server.
             </p>
           </div>
         </div>
@@ -254,9 +424,9 @@ export default function VideoPlayer({
             <p className="text-xs sm:text-[13px] font-semibold text-neutral-100 leading-snug flex-1">
               Not playing or buffering?{" "}
               <span className="text-[#F5C518] font-bold">
-                Change the server below
+                Switch servers below
               </span>{" "}
-              if the current server isn&apos;t working.
+              — or toggle <span className="text-emerald-300 font-bold">Pop-up Shield</span> at the top if a server asks to disable sandbox.
             </p>
             <button
               type="button"

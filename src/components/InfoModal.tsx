@@ -590,7 +590,7 @@ export default function InfoModal({ movie, onClose }: { movie: any, onClose: () 
                         </button>
 
                         {showTrailerDropdown && (
-                          <div className="absolute top-full left-0 mt-2 w-60 bg-[#121218] border border-white/15 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.95)] z-[260] overflow-hidden">
+                          <div className="absolute top-full right-0 sm:right-auto sm:left-0 mt-2 w-[min(15rem,calc(100vw-2.5rem))] bg-[#121218] border border-white/15 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.95)] z-[260] overflow-hidden">
                             <button
                               type="button"
                               onClick={() => {
@@ -717,7 +717,7 @@ export default function InfoModal({ movie, onClose }: { movie: any, onClose: () 
                         </button>
                         
                         {showListDropdown && (
-                          <div className="absolute top-full left-0 sm:left-auto sm:right-0 mt-2 w-56 bg-[#121218] border border-white/15 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.95)] z-[250] overflow-hidden">
+                          <div className="absolute top-full right-0 mt-2 w-[min(14rem,calc(100vw-2.5rem))] bg-[#121218] border border-white/15 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.95)] z-[250] overflow-hidden">
                             <div className="px-3.5 py-2.5 border-b border-white/10">
                               <span className="text-[10px] font-black tracking-widest text-[#F5C518] uppercase">Add to List</span>
                             </div>
@@ -1272,18 +1272,18 @@ export default function InfoModal({ movie, onClose }: { movie: any, onClose: () 
 
           {/* TV Shows Exclusive: Season & Episode Browser */}
           {isTV && (
-            <div className="p-6 md:p-12 pt-0">
-              <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-                <div className="flex items-center gap-3 flex-1 min-w-0">
-                  <h3 className="text-xl md:text-2xl font-black text-white whitespace-nowrap">
+            <div className="px-4 sm:px-6 md:px-12 pb-8 md:pb-12 pt-0">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <h3 className="text-lg sm:text-xl md:text-2xl font-black text-white whitespace-nowrap">
                     Episodes &amp; Seasons
                   </h3>
                   {selectedSeasonNumber !== null && (
-                    <span className="text-[11px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#F5C518]/15 border border-[#F5C518]/30 text-[#F5C518]">
+                    <span className="shrink-0 whitespace-nowrap text-[10px] sm:text-[11px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#F5C518]/15 border border-[#F5C518]/30 text-[#F5C518]">
                       Season {String(selectedSeasonNumber).padStart(2, "0")}
                     </span>
                   )}
-                  <div className="h-px bg-white/10 flex-1" />
+                  <div className="hidden sm:block h-px bg-white/10 flex-1" />
                 </div>
 
                 {selectedSeasonNumber !== null && (
@@ -1293,7 +1293,7 @@ export default function InfoModal({ movie, onClose }: { movie: any, onClose: () 
                       setSelectedSeasonNumber(null);
                       setSeasonEpisodesError(null);
                     }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/15 border border-white/15 text-xs font-bold text-white transition-colors cursor-pointer"
+                    className="self-start sm:self-auto shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/15 border border-white/15 text-xs font-bold text-white transition-colors cursor-pointer"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
                     <span>All Seasons</span>
@@ -1367,7 +1367,7 @@ export default function InfoModal({ movie, onClose }: { movie: any, onClose: () 
                   /* EPISODE LIST VIEW — Click any episode to open direct player */
                   <div className="space-y-4">
                     {/* Quick Season Switcher Pills */}
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-1">
                       {tvSeasons.map((season) => {
                         const isActive = season.season_number === selectedSeasonNumber;
                         return (
@@ -1375,7 +1375,7 @@ export default function InfoModal({ movie, onClose }: { movie: any, onClose: () 
                             key={season.id}
                             type="button"
                             onClick={() => void handleSelectSeason(season.season_number)}
-                            className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-colors border cursor-pointer ${
+                            className={`shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-black transition-colors border cursor-pointer ${
                               isActive
                                 ? "bg-[#F5C518] text-black border-[#F5C518]"
                                 : "bg-white/[0.04] hover:bg-white/10 text-neutral-300 border-white/10"
@@ -1549,6 +1549,8 @@ export default function InfoModal({ movie, onClose }: { movie: any, onClose: () 
         <div className="fixed inset-0 z-[10020] flex items-center justify-center bg-black/95 p-4 md:p-12">
           <div className="relative w-full max-w-5xl aspect-video bg-black rounded-xl overflow-hidden shadow-[0_0_50px_rgba(0,0,0,1)] border border-neutral-800">
             <button 
+              data-modal-close
+              aria-label="Close"
               onClick={() => setShowMainTrailer(false)} 
               className="absolute top-4 right-4 z-10 text-white bg-black/50 hover:bg-neutral-800 rounded-full w-10 h-10 flex items-center justify-center transition-colors border border-neutral-700"
             >
