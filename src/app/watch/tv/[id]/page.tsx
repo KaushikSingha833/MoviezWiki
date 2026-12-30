@@ -1,9 +1,9 @@
-import Link from "next/link";
 import { fetchTMDB } from "@/lib/tmdb";
-import { ShieldAlert, ArrowLeft } from "lucide-react";
+import { ShieldAlert } from "lucide-react";
 import VideoPlayer from "@/components/VideoPlayer";
 import WatchTracker from "@/components/WatchTracker";
 import DownloadButton from "@/components/download/DownloadButton";
+import WatchExperienceShell from "@/components/watch/WatchExperienceShell";
 
 export default async function WatchTvPage({
   params,
@@ -21,82 +21,93 @@ export default async function WatchTvPage({
   }
 
   const title = show?.name || "TV Series";
+  const genreIds: number[] = Array.isArray(show?.genres)
+    ? show.genres.map((g: { id: number }) => g.id).filter(Boolean)
+    : Array.isArray(show?.genre_ids)
+    ? show.genre_ids
+    : [];
 
   return (
-    <div className="min-h-screen bg-black text-white font-sans overflow-hidden flex flex-col relative">
+    <WatchExperienceShell
+      media={{
+        id: Number(show?.id || id),
+        title,
+        type: "tv",
+        poster_path: show?.poster_path ?? null,
+        backdrop_path: show?.backdrop_path ?? null,
+        first_air_date: show?.first_air_date ?? null,
+        vote_average: show?.vote_average,
+        vote_count: show?.vote_count,
+        number_of_seasons: show?.number_of_seasons ?? null,
+        original_language: show?.original_language ?? null,
+        overview: show?.overview ?? null,
+        tagline: show?.tagline ?? null,
+        genre_ids: genreIds,
+        genres: show?.genres ?? [],
+        media_type: "tv",
+      }}
+    >
       {show && (
-        <WatchTracker 
+        <WatchTracker
           media={{
             id: show.id,
-            title: title,
+            title,
             type: "tv",
             poster_path: show.poster_path,
-            backdrop_path: show.backdrop_path
-          }} 
+            backdrop_path: show.backdrop_path,
+          }}
         />
       )}
-      
-      {/* Cinematic Ambient Background */}
-      {show?.backdrop_path && (
-        <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
-          <img
-            src={`https://image.tmdb.org/t/p/original${show.backdrop_path}`}
-            alt="Backdrop"
-            className="w-full h-full object-cover opacity-10 filter blur-2xl scale-110"
-          />
-        </div>
-      )}
 
-      {/* Cinematic Header */}
-      <header className="p-4 sm:p-6 flex items-center justify-between z-10 w-full pointer-events-none">
-        <Link
-          href={`/movies/${id}`}
-          className="inline-flex items-center gap-2 bg-neutral-900/80 hover:bg-neutral-800 text-white font-bold px-4 py-2 rounded-full text-xs sm:text-sm backdrop-blur-md transition-all pointer-events-auto border border-neutral-800 shadow-md"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to Details</span>
-        </Link>
-        <h1 className="text-lg sm:text-xl font-black text-neutral-300 hidden md:block drop-shadow-md">
-          Now Playing: <span className="text-white">{title}</span>
-        </h1>
-        <div className="w-24 hidden md:block"></div>
-      </header>
-
-      {/* Video Player Container */}
-      <main className="flex-1 flex flex-col items-center justify-center w-full max-w-[1600px] mx-auto px-4 md:px-12 pb-12 z-10">
+      <div className="w-full space-y-6">
+        {/* Video Player + Server Deck */}
         <VideoPlayer tmdbId={id} type="tv" />
 
-        {/* Multi-Language TV Episode Download Center Bar */}
-        <div className="mt-6 w-full max-w-4xl">
-          <DownloadButton
-            variant="bar"
-            media={{
-              tmdbId: id,
-              type: "tv",
-              title,
-              posterPath: show?.poster_path ?? null,
-              backdropPath: show?.backdrop_path ?? null,
-              releaseYear: show?.first_air_date ? String(show.first_air_date).slice(0, 4) : null,
-              originalLanguage: show?.original_language ?? null,
-              initialSeason: 1,
-              initialEpisode: 1,
-            }}
-          />
-        </div>
+        {/* Download Center + Ad-Blocker Disclaimer Bento Row */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+          <div className="lg:col-span-7 flex">
+            <DownloadButton
+              variant="bar"
+              className="h-full"
+              media={{
+                tmdbId: id,
+                type: "tv",
+                title,
+                posterPath: show?.poster_path ?? null,
+                backdropPath: show?.backdrop_path ?? null,
+                releaseYear: show?.first_air_date
+                  ? String(show.first_air_date).slice(0, 4)
+                  : null,
+                originalLanguage: show?.original_language ?? null,
+                initialSeason: 1,
+                initialEpisode: 1,
+              }}
+            />
+          </div>
 
-        {/* Ad-Blocker Disclaimer */}
-        <div className="mt-6 sm:mt-8 w-full max-w-4xl bg-neutral-900/60 border border-neutral-800/80 rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row items-start gap-4 text-xs sm:text-sm text-neutral-400 backdrop-blur-sm">
-          <div className="p-2.5 bg-black rounded-lg text-[#F5C518] shrink-0 border border-neutral-800 shadow-inner">
-            <ShieldAlert className="w-5 h-5" />
-          </div>
-          <div>
-            <strong className="text-white block mb-1 text-sm">Third-Party Source Disclaimer</strong>
-            <p className="leading-relaxed">
-              This video player is provided by an external streaming network. MoviezWiki has no control over the popups or advertisements shown within the player. For an uninterrupted cinematic experience, we strongly recommend using an <strong className="text-[#F5C518]">Ad-Blocker (like uBlock Origin)</strong> or the <strong className="text-[#F5C518]">Brave Browser</strong>.
-            </p>
+          <div className="lg:col-span-5 rounded-2xl bg-[#0c0c12]/80 backdrop-blur-xl border border-amber-500/20 px-5 py-4 flex items-start gap-3.5 shadow-xl">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/12 border border-amber-500/30 flex items-center justify-center text-[#F5C518] shrink-0">
+              <ShieldAlert className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 mb-0.5">
+                <strong className="text-white text-xs sm:text-sm font-black">
+                  Ad-Free Tip
+                </strong>
+                <span className="text-[9px] font-black uppercase tracking-wider text-amber-300 bg-amber-500/15 px-1.5 py-0.5 rounded border border-amber-500/25">
+                  Recommended
+                </span>
+              </div>
+              <p className="text-[11px] sm:text-xs text-neutral-300 leading-relaxed">
+                External servers may open popups. Use{" "}
+                <strong className="text-[#F5C518]">uBlock Origin</strong> or{" "}
+                <strong className="text-[#F5C518]">Brave Browser</strong> for
+                uninterrupted playback.
+              </p>
+            </div>
           </div>
         </div>
-      </main>
-    </div>
+      </div>
+    </WatchExperienceShell>
   );
 }

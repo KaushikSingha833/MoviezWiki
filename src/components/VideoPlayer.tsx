@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Server, Settings2, Lightbulb, X, Sparkles, Zap, Globe, Shield } from "lucide-react";
+import { Server, Settings2, Lightbulb, X, Zap, Globe } from "lucide-react";
 
 type ServerOption = {
   name: string;
@@ -77,11 +77,17 @@ export default function VideoPlayer({
         {/* Top Control Bar */}
         <div className="flex items-center justify-between px-1">
           <div className="flex items-center gap-2">
-            <span className="flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-black/70 backdrop-blur-md text-[#F5C518] border border-[#F5C518]/30 shadow-md">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-black/70 backdrop-blur-md text-[#F5C518] border border-white/15 shadow-md">
+              <span
+                className="w-2 h-2 rounded-full animate-pulse"
+                style={{
+                  backgroundColor: "var(--cinema-accent, #34d399)",
+                  boxShadow: "0 0 10px rgba(var(--cinema-accent-rgb, 52, 211, 153), 0.9)",
+                }}
+              />
               IMAX Player Live
             </span>
-            <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-white/5 border border-white/10 text-neutral-400">
+            <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-white/5 border border-white/10 text-neutral-300">
               <Zap className="w-3 h-3 text-[#F5C518]" /> 1080p HD • Adaptive Bitrate
             </span>
           </div>
@@ -91,8 +97,8 @@ export default function VideoPlayer({
             onClick={() => setIsTheaterMode(!isTheaterMode)}
             className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold transition-all border cursor-pointer select-none active:scale-95 ${
               isTheaterMode 
-                ? 'bg-rose-500/10 text-rose-400 border-rose-500/30 hover:bg-rose-500 hover:text-white shadow-[0_0_20px_rgba(244,63,94,0.3)]' 
-                : 'bg-black/60 text-[#F5C518] border-[#F5C518]/30 hover:bg-[#F5C518] hover:text-black backdrop-blur-md shadow-md'
+                ? 'bg-rose-500/15 text-rose-300 border-rose-500/40 hover:bg-rose-500 hover:text-white shadow-[0_0_20px_rgba(244,63,94,0.3)]' 
+                : 'bg-black/65 text-[#F5C518] border-[#F5C518]/35 hover:bg-[#F5C518] hover:text-black backdrop-blur-md shadow-md'
             }`}
           >
             {isTheaterMode ? (
@@ -103,16 +109,37 @@ export default function VideoPlayer({
           </button>
         </div>
 
-        {/* Video Player Display */}
+        {/* Video Player Display with Dynamic Movie-Color Ambilight Glow */}
         <div className="relative group">
-          {/* Ambient Glow */}
-          <div className="absolute -inset-1 rounded-3xl bg-gradient-to-r from-[#F5C518]/10 via-purple-500/5 to-[#F5C518]/10 blur-xl opacity-75 group-hover:opacity-100 transition duration-1000 -z-10" />
+          {/* Dynamic Ambient Halo */}
+          <div
+            className="absolute -inset-3 rounded-[2rem] opacity-75 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none -z-10"
+            style={{
+              background:
+                "radial-gradient(ellipse 80% 70% at 50% 50%, rgba(var(--cinema-accent-rgb, 245, 197, 24), 0.32) 0%, rgba(var(--cinema-accent-rgb, 245, 197, 24), 0.1) 50%, transparent 78%)",
+            }}
+          />
 
-          <div className={`w-full aspect-video bg-black rounded-3xl overflow-hidden border border-white/15 relative transition-all duration-700 ${
-            isTheaterMode 
-              ? 'shadow-[0_0_150px_-20px_rgba(245,197,24,0.25)] ring-1 ring-white/20' 
-              : 'shadow-[0_25px_70px_rgba(0,0,0,0.95)]'
-          }`}>
+          <div
+            className={`w-full aspect-video bg-black rounded-2xl sm:rounded-3xl overflow-hidden border relative transition-all duration-700 ${
+              isTheaterMode
+                ? "border-white/25 ring-1 ring-white/20"
+                : "border-white/15"
+            }`}
+            style={{
+              boxShadow: isTheaterMode
+                ? "0 0 150px -10px rgba(var(--cinema-accent-rgb, 245, 197, 24), 0.45), 0 30px 90px rgba(0,0,0,0.95)"
+                : "0 25px 80px rgba(0,0,0,0.9), 0 0 60px -20px rgba(var(--cinema-accent-rgb, 245, 197, 24), 0.35)",
+            }}
+          >
+            {/* Subtle top accent gleam */}
+            <div
+              className="absolute top-0 inset-x-10 h-[1px] z-10 pointer-events-none opacity-80"
+              style={{
+                background:
+                  "linear-gradient(90deg, transparent, rgba(var(--cinema-accent-rgb, 245, 197, 24), 0.9), transparent)",
+              }}
+            />
             <iframe
               key={`player-${tmdbId}-${activeServer}`}
               src={servers[activeServer].url(tmdbId, type)}
@@ -124,10 +151,10 @@ export default function VideoPlayer({
         </div>
 
         {/* Server Selection Controls */}
-        <div className="bg-gradient-to-br from-neutral-900/90 via-neutral-950 to-black border border-white/10 rounded-3xl p-5 md:p-6 backdrop-blur-2xl shadow-2xl">
-          <div className="flex items-center justify-between mb-4 pb-3 border-b border-white/10">
+        <div className="bg-[#0b0b11]/85 border border-white/10 rounded-3xl p-5 md:p-6 backdrop-blur-xl shadow-[0_20px_60px_rgba(0,0,0,0.75)]">
+          <div className="flex items-center justify-between mb-4 pb-3 border-b border-white/[0.08]">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-[#F5C518]/10 border border-[#F5C518]/20 flex items-center justify-center text-[#F5C518]">
+              <div className="w-9 h-9 rounded-xl bg-[#F5C518]/12 border border-[#F5C518]/25 flex items-center justify-center text-[#F5C518]">
                 <Settings2 className="w-4 h-4" />
               </div>
               <div>
@@ -137,8 +164,8 @@ export default function VideoPlayer({
                 <p className="text-[11px] text-neutral-400">Switch server if you experience buffering or require different language dubs</p>
               </div>
             </div>
-            <span className="hidden md:inline-flex text-[10px] font-bold uppercase tracking-wider text-[#F5C518] bg-[#F5C518]/10 px-2.5 py-1 rounded-full border border-[#F5C518]/20">
-              5 Active Mirrors
+            <span className="hidden md:inline-flex text-[10px] font-black uppercase tracking-wider text-[#F5C518] bg-[#F5C518]/10 px-3 py-1 rounded-full border border-[#F5C518]/25">
+              {servers.length} Active Mirrors
             </span>
           </div>
           
@@ -150,10 +177,10 @@ export default function VideoPlayer({
                   key={index}
                   type="button"
                   onClick={() => setActiveServer(index)}
-                  className={`flex flex-col items-start p-3.5 rounded-2xl border transition-all duration-300 text-left cursor-pointer ${
+                  className={`flex flex-col items-start p-3.5 rounded-2xl border transition-all duration-200 text-left cursor-pointer ${
                     isActive
-                      ? "bg-gradient-to-b from-[#F5C518]/15 via-[#F5C518]/5 to-transparent border-[#F5C518] shadow-[0_0_25px_rgba(245,197,24,0.2)] scale-[1.02]"
-                      : "bg-white/[0.03] border-white/5 hover:border-white/20 hover:bg-white/[0.06]"
+                      ? "bg-gradient-to-b from-[#F5C518]/18 via-[#F5C518]/6 to-transparent border-[#F5C518] shadow-[0_0_25px_rgba(245,197,24,0.18)]"
+                      : "bg-white/[0.03] border-white/[0.07] hover:border-white/20 hover:bg-white/[0.07]"
                   }`}
                 >
                   <div className="flex items-center justify-between w-full mb-1.5">
@@ -176,7 +203,7 @@ export default function VideoPlayer({
           </div>
           
           {/* Audio Dub Tip */}
-          <div className="mt-4 pt-3 border-t border-white/5 flex items-center gap-2 text-xs text-neutral-400">
+          <div className="mt-4 pt-3 border-t border-white/[0.06] flex items-center gap-2 text-xs text-neutral-400">
             <Globe className="w-4 h-4 text-[#F5C518] shrink-0" />
             <p>
               <strong className="text-white">Multi-Language Tip:</strong> For Hindi &amp; dual-audio dubs, start with <strong>Server 1</strong> (OllyEmbed). If Hindi isn&apos;t available for a title, switch to another server or tap the player&apos;s settings icon inside the embed to pick a different track.
