@@ -67,6 +67,16 @@ body {
   animation: heroProgress 8s linear infinite;
 }
 
+@keyframes serverTipShrink {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+.animate-server-tip {
+  transform-origin: left;
+  animation: serverTipShrink 7s linear forwards;
+}
+
 /* Cinematic UI Utilities */
 .scrollbar-hide::-webkit-scrollbar {
   display: none;

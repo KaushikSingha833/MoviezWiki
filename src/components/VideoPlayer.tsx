@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { Server, Settings2, Lightbulb, X, Zap, Globe } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Server, Settings2, Lightbulb, X, Zap, Globe, Info } from "lucide-react";
 
 type ServerOption = {
   name: string;
   tag: string;
   badgeColor: string;
-  url: (id: string, type: "movie" | "tv") => string;
+  url: (id: string, type: "movie" | "tv", season: number, episode: number) => string;
   description: string;
 };
 
@@ -17,50 +17,74 @@ const servers: ServerOption[] = [
     tag: "Hindi Dub",
     badgeColor: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
     description: "Dedicated Hindi & dual-audio mirror with multi-server fallback.",
-    url: (id, type) =>
+    url: (id, type, season, episode) =>
       type === "movie"
         ? `https://ollyembed.pages.dev/movie/${id}?server=hindi`
-        : `https://ollyembed.pages.dev/tv/${id}/1/1?server=hindi`,
+        : `https://ollyembed.pages.dev/tv/${id}/${season}/${episode}?server=hindi`,
   },
   {
     name: "Server 2 (AutoEmbed)",
     tag: "Dual Audio ⚙️",
     badgeColor: "bg-[#F5C518]/10 text-amber-300 border-[#F5C518]/30",
     description: "Standard dual audio support. Look for the player settings gear icon.",
-    url: (id, type) => `https://autoembed.co/${type}/tmdb/${id}`,
+    url: (id, type, season, episode) =>
+      type === "movie"
+        ? `https://autoembed.co/movie/tmdb/${id}`
+        : `https://autoembed.co/tv/tmdb/${id}-${season}-${episode}`,
   },
   {
     name: "Server 3 (VidLink)",
     tag: "High Quality",
     badgeColor: "bg-blue-500/10 text-blue-400 border-blue-500/30",
     description: "Crisp 1080p stream with customizable subtitle options.",
-    url: (id, type) => `https://vidlink.pro/${type}/${id}`,
+    url: (id, type, season, episode) =>
+      type === "movie"
+        ? `https://vidlink.pro/movie/${id}`
+        : `https://vidlink.pro/tv/${id}/${season}/${episode}`,
   },
   {
     name: "Server 4 (VidSrc.me)",
     tag: "Ultra Fast",
     badgeColor: "bg-purple-500/10 text-purple-400 border-purple-500/30",
     description: "Instant high-speed CDN buffer. Best for original language audio.",
-    url: (id, type) => `https://vidsrc.me/embed/${type}?tmdb=${id}`,
+    url: (id, type, season, episode) =>
+      type === "movie"
+        ? `https://vidsrc.me/embed/movie?tmdb=${id}`
+        : `https://vidsrc.me/embed/tv?tmdb=${id}&season=${season}&episode=${episode}`,
   },
   {
     name: "Server 5 (VidSrc.to)",
     tag: "Backup Mirror",
     badgeColor: "bg-rose-500/10 text-rose-400 border-rose-500/30",
     description: "Reliable fallback mirror if other servers are under load.",
-    url: (id, type) => `https://vidsrc.to/embed/${type}/${id}`,
+    url: (id, type, season, episode) =>
+      type === "movie"
+        ? `https://vidsrc.to/embed/movie/${id}`
+        : `https://vidsrc.to/embed/tv/${id}/${season}/${episode}`,
   }
 ];
 
 export default function VideoPlayer({
   tmdbId,
   type,
+  season = 1,
+  episode = 1,
 }: {
   tmdbId: string;
   type: "movie" | "tv";
+  season?: number;
+  episode?: number;
 }) {
   const [activeServer, setActiveServer] = useState<number>(0);
   const [isTheaterMode, setIsTheaterMode] = useState(false);
+  const [showServerTip, setShowServerTip] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setShowServerTip(false);
+    }, 7000);
+    return () => clearTimeout(timer);
+  }, []);
 
   return (
     <>
@@ -90,6 +114,11 @@ export default function VideoPlayer({
             <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-white/5 border border-white/10 text-neutral-300">
               <Zap className="w-3 h-3 text-[#F5C518]" /> 1080p HD • Adaptive Bitrate
             </span>
+            {type === "tv" && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#F5C518]/15 border border-[#F5C518]/35 text-[#F5C518]">
+                S{String(season).padStart(2, "0")} • E{String(episode).padStart(2, "0")}
+              </span>
+            )}
           </div>
 
           <button 
@@ -141,8 +170,8 @@ export default function VideoPlayer({
               }}
             />
             <iframe
-              key={`player-${tmdbId}-${activeServer}`}
-              src={servers[activeServer].url(tmdbId, type)}
+              key={`player-${tmdbId}-${type}-${season}-${episode}-${activeServer}`}
+              src={servers[activeServer].url(tmdbId, type, season, episode)}
               className="w-full h-full border-0 absolute inset-0"
               allowFullScreen
               referrerPolicy="origin"
@@ -211,6 +240,38 @@ export default function VideoPlayer({
           </div>
         </div>
       </div>
+      {/* 7-Second Auto-Dismiss Server Switch Tip Toast */}
+      {showServerTip && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[9500] w-[calc(100%-2rem)] max-w-md rounded-2xl bg-[#0e0e16]/95 border border-[#F5C518]/40 shadow-[0_20px_60px_rgba(0,0,0,0.9),0_0_25px_rgba(245,197,24,0.18)] backdrop-blur-xl overflow-hidden"
+        >
+          <div className="px-4 py-3 flex items-center gap-3">
+            <div className="w-8 h-8 rounded-xl bg-[#F5C518]/15 border border-[#F5C518]/30 flex items-center justify-center text-[#F5C518] shrink-0">
+              <Info className="w-4 h-4" />
+            </div>
+            <p className="text-xs sm:text-[13px] font-semibold text-neutral-100 leading-snug flex-1">
+              Not playing or buffering?{" "}
+              <span className="text-[#F5C518] font-bold">
+                Change the server below
+              </span>{" "}
+              if the current server isn&apos;t working.
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowServerTip(false)}
+              aria-label="Dismiss tip"
+              className="p-1 rounded-lg text-neutral-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="h-[2px] w-full bg-white/10">
+            <div className="h-full w-full bg-[#F5C518] animate-server-tip" />
+          </div>
+        </div>
+      )}
     </>
   );
 }

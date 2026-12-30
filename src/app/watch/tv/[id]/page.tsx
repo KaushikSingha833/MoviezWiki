@@ -5,13 +5,24 @@ import WatchTracker from "@/components/WatchTracker";
 import DownloadButton from "@/components/download/DownloadButton";
 import WatchExperienceShell from "@/components/watch/WatchExperienceShell";
 
+function parsePositiveInt(raw: string | undefined, fallback: number): number {
+  if (!raw || !/^\d+$/.test(raw)) return fallback;
+  const num = Number(raw);
+  return Number.isSafeInteger(num) && num > 0 ? num : fallback;
+}
+
 export default async function WatchTvPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ season?: string; episode?: string }>;
 }) {
   const resolvedParams = await params;
+  const resolvedSearchParams = await searchParams;
   const id = resolvedParams.id;
+  const season = parsePositiveInt(resolvedSearchParams.season, 1);
+  const episode = parsePositiveInt(resolvedSearchParams.episode, 1);
 
   let show: any = null;
   try {
@@ -61,7 +72,7 @@ export default async function WatchTvPage({
 
       <div className="w-full space-y-6">
         {/* Video Player + Server Deck */}
-        <VideoPlayer tmdbId={id} type="tv" />
+        <VideoPlayer tmdbId={id} type="tv" season={season} episode={episode} />
 
         {/* Download Center + Ad-Blocker Disclaimer Bento Row */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
@@ -79,8 +90,8 @@ export default async function WatchTvPage({
                   ? String(show.first_air_date).slice(0, 4)
                   : null,
                 originalLanguage: show?.original_language ?? null,
-                initialSeason: 1,
-                initialEpisode: 1,
+                initialSeason: season,
+                initialEpisode: episode,
               }}
             />
           </div>

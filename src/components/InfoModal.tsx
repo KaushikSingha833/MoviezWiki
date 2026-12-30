@@ -4,7 +4,8 @@ import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { getMovieTrailer, getTVDetails, getTVSeasonTrailer, getStreamingProviders, getMediaCredits, getMediaReviews, getMediaAudioLanguages } from "@/actions/movieActions";
 import { getAISummary } from "@/actions/aiActions";
-import { X, Play, Sparkles, Star, Calendar, Tv, MessageCircle, User, Share2, Trash2, Heart, ListPlus, Check, Info, Volume2, Mic, Globe, ChevronDown, ChevronUp } from "lucide-react";
+import { X, Play, Sparkles, Star, Calendar, Tv, MessageCircle, User, Share2, Trash2, Heart, ListPlus, Check, Info, Volume2, Mic, Globe, ChevronDown, ChevronUp, ArrowLeft, Clock } from "lucide-react";
+import type { TVEpisodeSummary } from "@/types/download";
 import Link from "next/link";
 import { getGenreNames } from "@/lib/genres";
 import AISummaryModal from "./AISummaryModal";
@@ -54,6 +55,12 @@ export default function InfoModal({ movie, onClose }: { movie: any, onClose: () 
   
   const [tvSeasons, setTvSeasons] = useState<any[]>([]);
   const [isLoadingSeasons, setIsLoadingSeasons] = useState(isTV);
+  const [selectedSeasonNumber, setSelectedSeasonNumber] = useState<number | null>(null);
+  const [seasonEpisodesMap, setSeasonEpisodesMap] = useState<Record<number, TVEpisodeSummary[]>>({});
+  const [isLoadingSeasonEpisodes, setIsLoadingSeasonEpisodes] = useState(false);
+  const [seasonEpisodesError, setSeasonEpisodesError] = useState<string | null>(null);
+  const [showTrailerDropdown, setShowTrailerDropdown] = useState(false);
+  const trailerDropdownRef = useRef<HTMLDivElement>(null);
 
   const [providersData, setProvidersData] = useState<{ providers: any[], watchLink: string } | null>(null);
   const [isLoadingProviders, setIsLoadingProviders] = useState(true);
@@ -254,6 +261,55 @@ export default function InfoModal({ movie, onClose }: { movie: any, onClose: () 
       setTvSeasons(seasonsWithTrailers);
     }
     setIsLoadingSeasons(false);
+  };
+
+  // Close Trailer dropdown when clicking outside
+  useEffect(() => {
+    if (!showTrailerDropdown) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (trailerDropdownRef.current && !trailerDropdownRef.current.contains(e.target as Node)) {
+        setShowTrailerDropdown(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, [showTrailerDropdown]);
+
+  const handleSelectSeason = async (seasonNumber: number) => {
+    setSelectedSeasonNumber(seasonNumber);
+    setSeasonEpisodesError(null);
+    if (seasonEpisodesMap[seasonNumber]) return;
+
+    setIsLoadingSeasonEpisodes(true);
+    try {
+      const res = await fetch(
+        `/api/downloads/episodes?id=${encodeURIComponent(String(movie.id))}&season=${encodeURIComponent(String(seasonNumber))}`,
+        { cache: "no-store" }
+      );
+      if (!res.ok) {
+        const errBody: unknown = await res.json().catch(() => null);
+        const msg =
+          typeof errBody === "object" &&
+          errBody !== null &&
+          "error" in errBody &&
+          typeof (errBody as { error?: unknown }).error === "string"
+            ? (errBody as { error: string }).error
+            : `Unable to load episodes for this season (HTTP ${res.status}).`;
+        throw new Error(msg);
+      }
+      const data: unknown = await res.json();
+      const episodes =
+        typeof data === "object" && data !== null && Array.isArray((data as { episodes?: unknown }).episodes)
+          ? ((data as { episodes: TVEpisodeSummary[] }).episodes)
+          : [];
+      setSeasonEpisodesMap((prev) => ({ ...prev, [seasonNumber]: episodes }));
+    } catch (err: unknown) {
+      setSeasonEpisodesError(
+        err instanceof Error ? err.message : "Could not load episode list."
+      );
+    } finally {
+      setIsLoadingSeasonEpisodes(false);
+    }
   };
 
   const handlePlayMainTrailer = async () => {
@@ -516,14 +572,104 @@ export default function InfoModal({ movie, onClose }: { movie: any, onClose: () 
                       <Play className="w-4 h-4 fill-black" /> Watch Now
                     </Link>
 
-                    <button 
-                      onClick={handlePlayMainTrailer}
-                      disabled={isLoadingAction}
-                      className="inline-flex items-center justify-center gap-2 bg-white/10 hover:bg-white hover:text-black text-white px-5 py-3 rounded-xl font-bold transition-all hover:scale-[1.03] active:scale-[0.98] shadow-lg text-sm backdrop-blur-md border border-white/15 whitespace-nowrap cursor-pointer disabled:opacity-50"
-                    >
-                      <Play className="w-4 h-4" />
-                      {isLoadingAction ? 'Loading...' : 'Trailer'}
-                    </button>
+                    {isTV ? (
+                      <div className="relative" ref={trailerDropdownRef}>
+                        <button
+                          type="button"
+                          onClick={() => setShowTrailerDropdown((prev) => !prev)}
+                          disabled={isLoadingAction}
+                          className={`inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold transition-all hover:scale-[1.03] active:scale-[0.98] shadow-lg text-sm backdrop-blur-md border whitespace-nowrap cursor-pointer disabled:opacity-50 ${
+                            showTrailerDropdown
+                              ? "bg-white text-black border-white"
+                              : "bg-white/10 hover:bg-white hover:text-black text-white border-white/15"
+                          }`}
+                        >
+                          <Play className="w-4 h-4" />
+                          <span>{isLoadingAction ? "Loading..." : "Trailer"}</span>
+                          <ChevronDown className={`w-4 h-4 transition-transform ${showTrailerDropdown ? "rotate-180" : ""}`} />
+                        </button>
+
+                        {showTrailerDropdown && (
+                          <div className="absolute top-full left-0 mt-2 w-60 bg-[#121218] border border-white/15 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.95)] z-[260] overflow-hidden">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowTrailerDropdown(false);
+                                void handlePlayMainTrailer();
+                              }}
+                              className="w-full text-left px-4 py-3 text-xs font-bold text-white hover:bg-[#F5C518] hover:text-black flex items-center justify-between transition-colors cursor-pointer border-b border-white/10"
+                            >
+                              <span className="inline-flex items-center gap-2">
+                                <Play className="w-3.5 h-3.5 fill-current" />
+                                Main Series Trailer
+                              </span>
+                              <span className="text-[9px] uppercase font-black tracking-wider opacity-75">
+                                Show
+                              </span>
+                            </button>
+
+                            <div className="px-4 py-2 border-b border-white/[0.06] bg-white/[0.02]">
+                              <span className="text-[10px] font-black tracking-widest text-[#F5C518] uppercase">
+                                Season Trailers
+                              </span>
+                            </div>
+
+                            <div className="max-h-56 overflow-y-auto">
+                              {isLoadingSeasons ? (
+                                <div className="px-4 py-3 text-xs text-neutral-400">
+                                  Loading seasons...
+                                </div>
+                              ) : tvSeasons.length > 0 ? (
+                                tvSeasons.map((season) => {
+                                  const hasTrailer = Boolean(season.trailer_key);
+                                  return (
+                                    <button
+                                      key={season.id}
+                                      type="button"
+                                      disabled={!hasTrailer}
+                                      onClick={() => {
+                                        setShowTrailerDropdown(false);
+                                        setMainTrailerKey(season.trailer_key);
+                                        setShowMainTrailer(true);
+                                      }}
+                                      className={`w-full text-left px-4 py-2.5 text-xs flex items-center justify-between transition-colors ${
+                                        hasTrailer
+                                          ? "text-white hover:bg-white/10 cursor-pointer"
+                                          : "text-neutral-500 cursor-not-allowed opacity-60"
+                                      }`}
+                                    >
+                                      <span className="font-semibold truncate pr-2">
+                                        {season.name}
+                                      </span>
+                                      {hasTrailer ? (
+                                        <Play className="w-3 h-3 text-[#F5C518] shrink-0 fill-[#F5C518]" />
+                                      ) : (
+                                        <span className="text-[9px] font-bold uppercase tracking-wider text-neutral-500 shrink-0">
+                                          None
+                                        </span>
+                                      )}
+                                    </button>
+                                  );
+                                })
+                              ) : (
+                                <div className="px-4 py-3 text-xs text-neutral-500 italic">
+                                  No seasons available.
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <button 
+                        onClick={handlePlayMainTrailer}
+                        disabled={isLoadingAction}
+                        className="inline-flex items-center justify-center gap-2 bg-white/10 hover:bg-white hover:text-black text-white px-5 py-3 rounded-xl font-bold transition-all hover:scale-[1.03] active:scale-[0.98] shadow-lg text-sm backdrop-blur-md border border-white/15 whitespace-nowrap cursor-pointer disabled:opacity-50"
+                      >
+                        <Play className="w-4 h-4" />
+                        {isLoadingAction ? 'Loading...' : 'Trailer'}
+                      </button>
+                    )}
 
                     <DownloadButton
                       variant="compact"
@@ -1124,55 +1270,224 @@ export default function InfoModal({ movie, onClose }: { movie: any, onClose: () 
             </div>
           </div>
 
-          {/* TV Shows Exclusive: Season Traversing */}
+          {/* TV Shows Exclusive: Season & Episode Browser */}
           {isTV && (
             <div className="p-6 md:p-12 pt-0">
-              <div className="flex items-center gap-4 mb-6">
-                <h3 className="text-2xl font-black text-white">Episodes & Seasons</h3>
-                <div className="h-px bg-neutral-800 flex-1" />
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+                <div className="flex items-center gap-3 flex-1 min-w-0">
+                  <h3 className="text-xl md:text-2xl font-black text-white whitespace-nowrap">
+                    Episodes &amp; Seasons
+                  </h3>
+                  {selectedSeasonNumber !== null && (
+                    <span className="text-[11px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-[#F5C518]/15 border border-[#F5C518]/30 text-[#F5C518]">
+                      Season {String(selectedSeasonNumber).padStart(2, "0")}
+                    </span>
+                  )}
+                  <div className="h-px bg-white/10 flex-1" />
+                </div>
+
+                {selectedSeasonNumber !== null && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedSeasonNumber(null);
+                      setSeasonEpisodesError(null);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/15 border border-white/15 text-xs font-bold text-white transition-colors cursor-pointer"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>All Seasons</span>
+                  </button>
+                )}
               </div>
 
               {isLoadingSeasons ? (
-                <div className="flex items-center gap-3 text-neutral-500 font-bold p-8 justify-center bg-neutral-900/40 rounded-xl border border-neutral-800">
+                <div className="flex items-center gap-3 text-neutral-500 font-bold p-8 justify-center bg-neutral-900/40 rounded-2xl border border-white/10">
                   <div className="w-5 h-5 border-2 border-[#F5C518] border-t-transparent rounded-full animate-spin" />
                   Extracting Season Data...
                 </div>
               ) : tvSeasons.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {tvSeasons.map((season) => (
-                    <div key={season.id} className="group relative bg-neutral-900 rounded-xl overflow-hidden border border-neutral-800 hover:border-neutral-600 transition-colors shadow-lg flex flex-col">
-                      <div className="relative aspect-video bg-black flex items-center justify-center overflow-hidden">
-                         {season.poster_path ? (
-                            <img src={`${THUMB_BASE_URL}${season.poster_path}`} className="w-full h-full object-cover opacity-60 group-hover:scale-105 group-hover:opacity-40 transition-all duration-500" alt={season.name} />
-                         ) : (
-                            <div className="text-neutral-700 font-bold">No Image</div>
-                         )}
-                         
-                         {season.trailer_key ? (
-                            <button 
-                              onClick={() => { setMainTrailerKey(season.trailer_key); setShowMainTrailer(true); }}
-                              className="absolute inset-0 m-auto w-12 h-12 bg-white/20 hover:bg-[#F5C518] text-white hover:text-black backdrop-blur-md rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 z-10 shadow-[0_0_20px_rgba(0,0,0,0.5)]"
-                            >
-                              <Play className="w-5 h-5 fill-current ml-1" />
-                            </button>
-                         ) : (
-                            <div className="absolute inset-x-0 bottom-4 text-center">
-                              <span className="bg-black/80 text-neutral-400 text-[10px] uppercase tracking-wider px-2 py-1 rounded border border-neutral-700">No Trailer Found</span>
+                selectedSeasonNumber === null ? (
+                  /* SEASON CARDS GRID — Click any season to open its episode list */
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                    {tvSeasons.map((season) => (
+                      <button
+                        key={season.id}
+                        type="button"
+                        onClick={() => void handleSelectSeason(season.season_number)}
+                        className="group relative bg-white/[0.03] hover:bg-white/[0.06] rounded-2xl overflow-hidden border border-white/10 hover:border-[#F5C518]/60 transition-all duration-200 shadow-lg flex flex-col text-left cursor-pointer hover:-translate-y-0.5"
+                      >
+                        <div className="relative w-full aspect-video bg-black flex items-center justify-center overflow-hidden">
+                          {season.poster_path ? (
+                            <img
+                              src={`${THUMB_BASE_URL}${season.poster_path}`}
+                              className="w-full h-full object-cover object-[50%_20%] opacity-75 group-hover:scale-105 group-hover:opacity-55 transition-all duration-300"
+                              alt={season.name}
+                            />
+                          ) : (
+                            <div className="text-neutral-600 font-bold text-sm">
+                              Season {season.season_number}
                             </div>
-                         )}
-                      </div>
-                      <div className="p-4 flex-1 flex flex-col justify-between">
-                        <div>
-                          <h4 className="font-bold text-white text-base mb-1">{season.name}</h4>
-                          <p className="text-neutral-500 text-xs font-semibold">{season.episode_count} Episodes • {season.air_date ? season.air_date.split('-')[0] : 'TBA'}</p>
+                          )}
+
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
+
+                          <div className="absolute inset-0 m-auto w-12 h-12 bg-black/55 group-hover:bg-[#F5C518] text-white group-hover:text-black backdrop-blur-md border border-white/20 group-hover:border-[#F5C518] rounded-full flex items-center justify-center transition-all duration-200 group-hover:scale-110 z-10 shadow-[0_0_24px_rgba(0,0,0,0.65)]">
+                            <Play className="w-5 h-5 fill-current ml-0.5" />
+                          </div>
+
+                          <span className="absolute bottom-3 left-3 px-2.5 py-0.5 rounded-lg bg-black/75 border border-white/15 text-[10px] font-black uppercase tracking-wider text-[#F5C518]">
+                            {season.episode_count} Episodes
+                          </span>
                         </div>
-                        {season.overview && (
-                          <p className="text-neutral-400 text-xs line-clamp-3 mt-3">{season.overview}</p>
-                        )}
-                      </div>
+                        <div className="p-4 flex-1 flex flex-col justify-between w-full">
+                          <div>
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <h4 className="font-black text-white group-hover:text-[#F5C518] transition-colors text-base">
+                                {season.name}
+                              </h4>
+                              <span className="text-[11px] font-semibold text-neutral-400">
+                                {season.air_date ? season.air_date.split("-")[0] : "TBA"}
+                              </span>
+                            </div>
+                            {season.overview && (
+                              <p className="text-neutral-400 text-xs line-clamp-2 leading-relaxed mt-1.5">
+                                {season.overview}
+                              </p>
+                            )}
+                          </div>
+                          <span className="mt-3 text-[11px] font-bold text-[#F5C518] opacity-90 group-hover:underline">
+                            Browse &amp; play episodes →
+                          </span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  /* EPISODE LIST VIEW — Click any episode to open direct player */
+                  <div className="space-y-4">
+                    {/* Quick Season Switcher Pills */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {tvSeasons.map((season) => {
+                        const isActive = season.season_number === selectedSeasonNumber;
+                        return (
+                          <button
+                            key={season.id}
+                            type="button"
+                            onClick={() => void handleSelectSeason(season.season_number)}
+                            className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-colors border cursor-pointer ${
+                              isActive
+                                ? "bg-[#F5C518] text-black border-[#F5C518]"
+                                : "bg-white/[0.04] hover:bg-white/10 text-neutral-300 border-white/10"
+                            }`}
+                          >
+                            S{String(season.season_number).padStart(2, "0")}
+                          </button>
+                        );
+                      })}
                     </div>
-                  ))}
-                </div>
+
+                    {isLoadingSeasonEpisodes ? (
+                      <div className="space-y-3 animate-pulse">
+                        {[0, 1, 2, 3].map((idx) => (
+                          <div
+                            key={idx}
+                            className="flex flex-col sm:flex-row gap-4 p-3 rounded-2xl bg-white/[0.03] border border-white/[0.08]"
+                          >
+                            <div className="w-full sm:w-44 aspect-video rounded-xl bg-white/[0.07] shrink-0" />
+                            <div className="flex-1 space-y-2.5 py-1">
+                              <div className="h-4 w-48 rounded bg-white/10" />
+                              <div className="h-3 w-28 rounded bg-white/[0.06]" />
+                              <div className="h-3 w-full rounded bg-white/[0.06]" />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : seasonEpisodesError ? (
+                      <div className="rounded-2xl bg-rose-500/10 border border-rose-500/30 p-5 text-center space-y-3">
+                        <p className="text-xs text-rose-200 font-semibold">{seasonEpisodesError}</p>
+                        <div className="flex flex-wrap items-center justify-center gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => void handleSelectSeason(selectedSeasonNumber)}
+                            className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/15 cursor-pointer transition-colors"
+                          >
+                            Retry
+                          </button>
+                          <Link
+                            href={`/watch/tv/${movie.id}?season=${selectedSeasonNumber}&episode=1`}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#F5C518] hover:bg-yellow-400 text-black text-xs font-black transition-colors"
+                          >
+                            <Play className="w-3.5 h-3.5 fill-black" />
+                            <span>Play S{String(selectedSeasonNumber).padStart(2, "0")}E01</span>
+                          </Link>
+                        </div>
+                      </div>
+                    ) : (seasonEpisodesMap[selectedSeasonNumber] || []).length > 0 ? (
+                      <div className="space-y-3 max-h-[540px] overflow-y-auto pr-1 custom-scrollbar">
+                        {(seasonEpisodesMap[selectedSeasonNumber] || []).map((ep) => (
+                          <Link
+                            key={ep.episode_number}
+                            href={`/watch/tv/${movie.id}?season=${selectedSeasonNumber}&episode=${ep.episode_number}`}
+                            className="group flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 sm:gap-4 p-3 rounded-2xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] hover:border-[#F5C518]/60 transition-all shadow-md"
+                          >
+                            {/* Episode Thumbnail */}
+                            <div className="relative w-full sm:w-44 aspect-video rounded-xl overflow-hidden bg-black border border-white/10 shrink-0">
+                              {ep.still_path ? (
+                                <img
+                                  src={`https://image.tmdb.org/t/p/w300${ep.still_path}`}
+                                  alt={ep.name}
+                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                  loading="lazy"
+                                />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center text-neutral-600">
+                                  <Tv className="w-6 h-6" />
+                                </div>
+                              )}
+                              <div className="absolute inset-0 bg-black/25 group-hover:bg-black/45 transition-colors flex items-center justify-center">
+                                <div className="w-10 h-10 rounded-full bg-black/65 group-hover:bg-[#F5C518] text-white group-hover:text-black border border-white/25 group-hover:border-[#F5C518] flex items-center justify-center transition-all group-hover:scale-110">
+                                  <Play className="w-4 h-4 fill-current ml-0.5" />
+                                </div>
+                              </div>
+                              <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/80 border border-white/15 text-[10px] font-black text-[#F5C518]">
+                                E{String(ep.episode_number).padStart(2, "0")}
+                              </span>
+                            </div>
+
+                            {/* Episode Info */}
+                            <div className="flex-1 min-w-0 space-y-1.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <h4 className="text-sm sm:text-base font-black text-white group-hover:text-[#F5C518] transition-colors truncate">
+                                  {ep.episode_number}. {ep.name}
+                                </h4>
+                                <div className="flex items-center gap-2.5 text-[11px] font-semibold text-neutral-400 shrink-0">
+                                  {ep.runtime ? (
+                                    <span className="inline-flex items-center gap-1">
+                                      <Clock className="w-3 h-3 text-[#F5C518]" />
+                                      {ep.runtime}m
+                                    </span>
+                                  ) : null}
+                                  {ep.air_date && (
+                                    <span>{ep.air_date}</span>
+                                  )}
+                                </div>
+                              </div>
+
+                              <p className="text-xs text-neutral-300/90 leading-relaxed line-clamp-2">
+                                {ep.overview || "No description available for this episode."}
+                              </p>
+                            </div>
+                          </Link>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-neutral-400 italic bg-white/[0.03] border border-white/10 rounded-2xl p-6 text-center text-sm">
+                        No episodes found for Season {selectedSeasonNumber}.
+                      </div>
+                    )}
+                  </div>
+                )
               ) : (
                 <div className="text-neutral-500 italic">Could not fetch season data.</div>
               )}
